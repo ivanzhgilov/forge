@@ -31,20 +31,6 @@
                       (package-version right))
      0))
 
-(define (build-edges packages selected)
-  (append-map
-    (lambda (package)
-      (map
-        (lambda (dependency)
-          (make-dependency-edge
-            package
-            (assoc-ref selected (dependency-name dependency))
-            (dependency-kind dependency)))
-        (package-dependencies package)))
-    packages))
-
-;; The goal includes the remaining branches of the graph, so a failure
-;; there can also trigger another candidate for this dependency.
 (define (try-candidates candidates goal)
   (let loop ((remaining candidates) (first-failure #f))
     (catch 'dependency-resolution-error
@@ -56,53 +42,79 @@
                  (loop (cdr remaining) failure)))))))
 
 (define (resolve-dependencies catalog root)
-  (define (visit-package package ancestors selected order continue)
-    (let ((name (package-name package)))
-      (visit-dependencies
-        (package-dependencies package)
-        (cons name ancestors)
-        (acons name package selected)
-        order
-        (lambda (selected order)
-          (continue selected (cons package order))))))
+  (define (available-versions name)
+    (let ((packages (package-catalog-find catalog name)))
+      (if (string=? name (package-name root))
+        (cons root
+              (remove
+                (lambda (package)
+                  (zero? (version-compare (package-version package)
+                                          (package-version root))))
+                packages))
+        packages)))
 
-  (define (visit-dependencies dependencies ancestors selected order continue)
-    (if (null? dependencies)
-      (continue selected order)
-      (let* ((dependency (car dependencies))
-             (name (dependency-name dependency))
-             (constraint (dependency-constraint dependency))
-             (chosen (assoc-ref selected name)))
-        (define (visit-rest selected order)
-          (visit-dependencies (cdr dependencies)
-                              ancestors selected order continue))
-        (define (matches? package)
-          (version-satisfies? (package-version package) constraint))
-        (define (fail reason . details)
-          (apply throw 'dependency-resolution-error
-                 reason (reverse (cons name ancestors)) details))
+  (define (search version-budget on-limit)
+    (define (visit-package package ancestors selected order remaining continue)
+      (let ((ancestors (cons package ancestors)))
+        (define (visit-dependencies dependencies selected order remaining edges)
+          (if (null? dependencies)
+            (continue selected
+                      (cons (cons package (reverse edges)) order)
+                      remaining)
+            (let* ((dependency (car dependencies))
+                   (name (dependency-name dependency))
+                   (constraint (dependency-constraint dependency))
+                   (available (available-versions name))
+                   (matching
+                     (filter
+                       (lambda (candidate)
+                         (version-satisfies? (package-version candidate) constraint))
+                       available))
+                   (extra-version?
+                     (any (lambda (item) (string=? name (package-name item)))
+                          selected)))
 
-        (cond
-          ((and chosen (not (matches? chosen)))
-           (fail 'version-conflict (package-version chosen) constraint))
+              (define (fail reason . details)
+                (apply throw 'dependency-resolution-error
+                       reason (reverse (cons name (map package-name ancestors)))
+                       details))
 
-          ((member name ancestors)
-           (fail 'dependency-cycle))
-
-          (chosen
-            (visit-rest selected order))
-
-          (else
-            (let* ((available (package-catalog-find catalog name))
-                   (matching (filter matches? available)))
               (when (null? available)
                 (fail 'missing-package))
               (when (null? matching)
                 (fail 'version-conflict (map package-version available) constraint))
+
               (try-candidates
                 (sort matching newer-package?)
                 (lambda (candidate)
-                  (visit-package candidate ancestors selected order visit-rest)))))))))
+                  (define (visit-rest selected order remaining)
+                    (visit-dependencies
+                      (cdr dependencies) selected order remaining
+                      (cons (make-dependency-edge
+                              package candidate (dependency-kind dependency))
+                            edges)))
+
+                  (cond
+                    ((memq candidate ancestors)
+                     (fail 'dependency-cycle))
+                    ((memq candidate selected)
+                     (visit-rest selected order remaining))
+                    ((and extra-version? (zero? remaining))
+                     (on-limit)
+                     (fail 'version-limit))
+                    (else
+                      (visit-package candidate ancestors (cons candidate selected)
+                                     order
+                                     (if extra-version? (- remaining 1) remaining)
+                                     visit-rest))))))))
+
+        (visit-dependencies (package-dependencies package)
+                            selected order remaining '())))
+
+    (visit-package root '() (list root) '() version-budget
+      (lambda (selected order remaining)
+        (let ((entries (reverse order)))
+          (make-build-plan (map car entries) (append-map cdr entries))))))
 
   (unless (package-catalog? catalog)
     (error "expected a package catalog" catalog))
@@ -110,7 +122,12 @@
   (unless (package? root)
     (error "expected a root package" root))
 
-  (visit-package root '() '() '()
-                 (lambda (selected order)
-                   (let ((packages (reverse order)))
-                     (make-build-plan packages (build-edges packages selected))))))
+  (let loop ((budget 0))
+    (let ((limit-reached? #f))
+      (catch 'dependency-resolution-error
+        (lambda ()
+          (search budget (lambda () (set! limit-reached? #t))))
+        (lambda (key . details)
+          (if limit-reached?
+            (loop (+ budget 1))
+            (apply throw key details)))))))
