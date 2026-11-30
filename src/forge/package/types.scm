@@ -1,7 +1,7 @@
 (define-module (forge package types)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
-  #:use-module (forge dependency)
+  #:use-module (forge dependency types)
   #:use-module (forge version)
   #:export (make-package
              package?
