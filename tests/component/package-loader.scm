@@ -1,4 +1,4 @@
-(define-module (tests test-package-loader)
+(define-module (tests component package-loader)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-64)
   #:use-module (forge package)

@@ -1,4 +1,4 @@
-(define-module (tests test-package-scanner)
+(define-module (tests component package-scanner)
   #:use-module (srfi srfi-64)
   #:use-module (forge package)
   #:export (run-tests))

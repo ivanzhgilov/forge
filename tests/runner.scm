@@ -70,27 +70,40 @@
 
     (format port "Log: ~a~%" log-path)))
 
-(define (test-module-file? directory filename)
-  (and (string-prefix? "test-" filename)
-       (string-suffix? ".scm" filename)
-       (> (string-length filename) 9)
-       (not
-         (file-is-directory?
-           (string-append directory "/" filename)))))
-
 (define (discover-test-files directory)
   (sort
-    (filter
-      (lambda (filename)
-        (test-module-file? directory filename))
-      (scandir directory))
+    (file-system-fold
+      (lambda (path stat files)
+        (eq? (stat:type stat) 'directory))
+
+      (lambda (path stat files)
+        (if (and (eq? (stat:type stat) 'regular)
+                 (string-suffix? ".scm" path))
+          (cons path files)
+          files))
+
+      (lambda (path stat files)
+        files)
+
+      (lambda (path stat files)
+        files)
+
+      (lambda (path stat files)
+        files)
+
+      (lambda (path stat errno files)
+        (error "unable to scan test directory" path errno))
+
+      '()
+      directory
+      lstat)
     string<?))
 
 (define (test-module-name filename)
-  (list
-    'tests
-    (string->symbol
-      (substring filename 0 (- (string-length filename) 4)))))
+  (map string->symbol
+       (string-split
+         (string-drop-right filename 4)
+         #\/)))
 
 (define (load-test-procedure filename)
   (let* ((module-name (test-module-name filename))
@@ -107,7 +120,9 @@
       test-procedure)))
 
 (define (run-discovered-tests)
-  (let ((test-files (discover-test-files "tests")))
+  (let ((test-files
+          (append-map discover-test-files
+                      '("tests/unit" "tests/component" "tests/integration"))))
 
     (when (null? test-files)
       (error "no test modules found in tests directory"))

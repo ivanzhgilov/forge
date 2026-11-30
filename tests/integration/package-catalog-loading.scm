@@ -1,4 +1,4 @@
-(define-module (tests test-package-catalog-loading)
+(define-module (tests integration package-catalog-loading)
   #:use-module (srfi srfi-64)
   #:use-module (forge package)
   #:use-module (forge version)
