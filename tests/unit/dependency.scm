@@ -1,4 +1,4 @@
-(define-module (tests test-dependency)
+(define-module (tests unit dependency)
   #:use-module (srfi srfi-64)
   #:use-module (forge dependency)
   #:use-module (forge version)

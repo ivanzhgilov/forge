@@ -1,4 +1,4 @@
-(define-module (tests test-version)
+(define-module (tests unit version)
   #:use-module (srfi srfi-64)
   #:use-module (forge version)
   #:export (run-tests))

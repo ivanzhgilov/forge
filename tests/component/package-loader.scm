@@ -1,21 +1,17 @@
-(define-module (tests test-package-loader)
+(define-module (tests component package-loader)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-64)
   #:use-module (forge package)
   #:use-module (forge version)
+  #:use-module (tests support fixtures)
   #:export (run-tests))
-
-(define (fixture path)
-  (string-append
-    "tests/fixtures/package-recipes/"
-    path))
 
 (define (run-tests)
   (test-begin "package loader")
 
   (let ((packages
           (load-package-recipe
-            (fixture "valid/core/system.scm"))))
+            (fixture-path "package-recipes" "valid/core/system.scm"))))
 
     (test-equal "load multiple packages"
                 2
@@ -38,7 +34,7 @@
 
   (let ((packages
           (load-package-recipe
-            (fixture "valid/development/compiler.scm"))))
+            (fixture-path "package-recipes" "valid/development/compiler.scm"))))
 
     (test-equal "load single package"
                 1
@@ -50,7 +46,7 @@
 
   (let ((module-before (current-module)))
     (load-package-recipe
-      (fixture "valid/core/system.scm"))
+      (fixture-path "package-recipes" "valid/core/system.scm"))
 
     (test-eq "restore current module after loading"
              module-before
@@ -59,32 +55,32 @@
   (test-error "reject missing exported packages"
               #t
               (load-package-recipe
-                (fixture "invalid/missing-export.scm")))
+                (fixture-path "package-recipes" "invalid/missing-export.scm")))
 
   (test-error "reject non-list packages"
               #t
               (load-package-recipe
-                (fixture "invalid/non-list.scm")))
+                (fixture-path "package-recipes" "invalid/non-list.scm")))
 
   (test-error "reject invalid package elements"
               #t
               (load-package-recipe
-                (fixture "invalid/invalid-element.scm")))
+                (fixture-path "package-recipes" "invalid/invalid-element.scm")))
 
   (test-error "reject improper package lists"
               #t
               (load-package-recipe
-                (fixture "invalid/improper-list.scm")))
+                (fixture-path "package-recipes" "invalid/improper-list.scm")))
 
   (test-error "reject recipe without module"
               #t
               (load-package-recipe
-                (fixture "invalid/no-module.scm")))
+                (fixture-path "package-recipes" "invalid/no-module.scm")))
 
   (test-error "reject missing recipe file"
               #t
               (load-package-recipe
-                (fixture "missing.scm")))
+                (fixture-path "package-recipes" "missing.scm")))
 
   (test-error "reject non-string recipe path"
               #t
