@@ -10,6 +10,7 @@
              package-version
              package-source
              package-dependencies
+             package-build-commands
              scan-package-recipes
              load-package-recipe
              make-package-catalog
@@ -23,6 +24,7 @@
 (define package-version types:package-version)
 (define package-source types:package-source)
 (define package-dependencies types:package-dependencies)
+(define package-build-commands types:package-build-commands)
 
 (define scan-package-recipes scanner:scan-package-recipes)
 

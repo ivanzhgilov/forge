@@ -111,4 +111,30 @@
                   "./sources/invalid"
                   (cons dependency 'invalid)))
 
+    (test-equal "existing packages have no build commands"
+                '()
+                (package-build-commands package))
+
+    (let ((commands '(("make") ("make" "install" "DESTDIR=some path" ""))))
+      (test-equal "keep build command order and argument boundaries"
+                  commands
+                  (package-build-commands
+                    (make-package "greeting" version "./sources/greeting"
+                                  (list dependency)
+                                  #:build-commands commands))))
+
+    (for-each
+      (lambda (example)
+        (test-error (car example)
+                    #t
+                    (make-package "greeting" version "./sources/greeting" '()
+                                  #:build-commands (cadr example))))
+      '(("reject a string in place of build commands" "make")
+        ("reject an improper list of build commands" (("make") . invalid))
+        ("reject a command expressed as a string" ("make"))
+        ("reject an empty build command" (()))
+        ("reject an empty program name" (("" "install")))
+        ("reject an improper argument list" (("make" . "install")))
+        ("reject a non-string argument" (("make" 1)))))
+
     (test-end "package")))
