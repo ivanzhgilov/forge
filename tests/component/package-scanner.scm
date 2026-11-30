@@ -5,30 +5,25 @@
   #:export (run-tests))
 
 (define (run-tests)
-  (let ((root (fixture-path "package-recipes")))
+  (let ((root (fixture-path "package-scanner")))
 
     (test-begin "package scanner")
 
     (test-equal "find recipes recursively"
                 (list
-                  (string-append root "/invalid/improper-list.scm")
-                  (string-append root "/invalid/invalid-element.scm")
-                  (string-append root "/invalid/missing-export.scm")
-                  (string-append root "/invalid/no-module.scm")
-                  (string-append root "/invalid/non-list.scm")
-                  (string-append root "/valid/core/system.scm")
-                  (string-append root "/valid/development/compiler.scm"))
+                  (string-append root "/nested/child.scm")
+                  (string-append root "/top-level.scm"))
                 (scan-package-recipes root))
 
     (test-equal "ignore non-scheme files"
                 '()
                 (scan-package-recipes
-                  (string-append root "/empty")))
+                  (string-append root "/non-scheme")))
 
     (test-error "reject non-directory path"
                 #t
                 (scan-package-recipes
-                  (string-append root "/core/notes.txt")))
+                  (string-append root "/non-scheme/notes.txt")))
 
     (test-error "reject missing directory"
                 #t
