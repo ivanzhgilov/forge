@@ -1,10 +1,11 @@
 (define-module (tests component package-scanner)
   #:use-module (srfi srfi-64)
   #:use-module (forge package)
+  #:use-module (tests support fixtures)
   #:export (run-tests))
 
 (define (run-tests)
-  (let ((root "tests/fixtures/package-recipes"))
+  (let ((root (fixture-path "package-recipes")))
 
     (test-begin "package scanner")
 

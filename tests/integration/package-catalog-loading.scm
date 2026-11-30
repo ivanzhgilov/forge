@@ -2,17 +2,8 @@
   #:use-module (srfi srfi-64)
   #:use-module (forge package)
   #:use-module (forge version)
+  #:use-module (tests support fixtures)
   #:export (run-tests))
-
-(define (fixture path)
-  (string-append
-    "tests/fixtures/package-recipes/"
-    path))
-
-(define (catalog-fixture path)
-  (string-append
-    "tests/fixtures/package-catalog/"
-    path))
 
 (define (package-versions catalog name)
   (map
@@ -26,7 +17,7 @@
 
   (let ((catalog
           (load-package-catalog
-            (fixture "valid"))))
+            (fixture-path "package-recipes" "valid"))))
 
     (test-assert "return package catalog"
                  (package-catalog? catalog))
@@ -45,7 +36,7 @@
 
   (let ((catalog
           (load-package-catalog
-            (fixture "empty"))))
+            (fixture-path "package-recipes" "empty"))))
 
     (test-assert "return empty package catalog"
                  (package-catalog? catalog))
@@ -57,11 +48,11 @@
   (test-error "reject invalid package recipes"
               #t
               (load-package-catalog
-                (fixture "invalid")))
+                (fixture-path "package-recipes" "invalid")))
   (test-error "reject duplicate packages across recipes"
               #t
               (load-package-catalog
-                (catalog-fixture "duplicates")))
+                (fixture-path "package-catalog" "duplicates")))
 
   (test-end "package catalog loading"))
 
