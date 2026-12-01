@@ -61,6 +61,20 @@
           (test-assert "preserve a previous plan output"
                        (file-exists? (string-append (assq-ref outputs app) "/result"))))
 
+        (let* ((store (string-append root "/store"))
+               (cached-output-root (string-append root "/cached"))
+               (outputs (build-plan plan cached-output-root
+                                    #:source-root root #:store-root store))
+               (application-output (assq-ref outputs app)))
+          (test-equal "supply the requested dependency versions from the store"
+                      "1.02.0"
+                      (call-with-input-file
+                        (string-append application-output "/result") get-string-all))
+          (test-equal "link the plan dependency outputs to their stored paths"
+                      (list (assq-ref outputs library-1) (assq-ref outputs library-2))
+                      (list (readlink (string-append cached-output-root "/package-1"))
+                            (readlink (string-append cached-output-root "/package-2")))))
+
         (test-error "report a failed package in the plan"
                     #t
                     (build-plan (resolve-dependencies catalog (make-app '(("sh" "-c" "exit 7"))))
