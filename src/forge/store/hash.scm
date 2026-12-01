@@ -7,7 +7,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
-  #:export (build-key tree-hash))
+  #:export (build-key tree-hash sha256-digest?))
 
 (define (sha256-digest? value)
   (and (string? value)
