@@ -1,5 +1,6 @@
 (define-module (forge build local)
   #:use-module (forge package)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (build-package))
 
@@ -23,24 +24,49 @@
       (error message command
              (or (status:exit-val status) (status:term-sig status) status)))))
 
-(define (run-build-command command work result)
+(define (absolute-input-path? path)
+  (and (string? path) (string-prefix? "/" path)))
+
+(define (input-environment prefix paths)
+  (let ((count (length paths)))
+    (cons (string-append prefix "_COUNT=" (number->string count))
+          (map (lambda (path index)
+                 (string-append prefix "_" (number->string index) "=" path))
+               paths
+               (iota count 1)))))
+
+(define (run-build-command command work result environment)
   (let ((status
           (apply system* "/bin/sh" "-c"
                  "cd \"$1\" || exit 1
                  export FORGE_OUT=\"$2\"
-                 shift 2
+                 remaining=$3
+                 shift 3
+                 while [ \"$remaining\" -gt 0 ]; do
+                 export \"$1\" || exit 1
+                 shift
+                 remaining=$((remaining - 1))
+                 done
                  exec \"$@\""
-                 "forge-build" work result command)))
+                 "forge-build" work result
+                 (number->string (length environment))
+                 (append environment command))))
     (unless (zero? status)
       (error "package build command failed" command
              (or (status:exit-val status) (status:term-sig status) status)))))
 
-(define* (build-package package output-directory #:key (source-root (getcwd)))
+(define* (build-package package output-directory
+                        #:key (source-root (getcwd))
+                        (build-inputs '()) (runtime-inputs '()))
   (unless (package? package)
     (error "expected a package" package))
   (unless (and (string? output-directory)
                (not (string-null? output-directory)))
     (error "expected an output directory path" output-directory))
+  (unless (and (list? build-inputs) (every absolute-input-path? build-inputs)
+               (list? runtime-inputs) (every absolute-input-path? runtime-inputs))
+    (error "expected lists of absolute build and runtime input paths"
+           build-inputs runtime-inputs))
   (when (null? (package-build-commands package))
     (error "package has no build commands" (package-name package)))
 
@@ -60,7 +86,9 @@
     (when (existing-path? destination)
       (error "build output already exists" destination))
 
-    (let* ((temporary (mkdtemp (directory-child parent ".forge-build-XXXXXX")))
+    (let* ((environment (append (input-environment "FORGE_BUILD_INPUT" build-inputs)
+                                (input-environment "FORGE_RUNTIME_INPUT" runtime-inputs)))
+           (temporary (mkdtemp (directory-child parent ".forge-build-XXXXXX")))
            (work (directory-child temporary "work"))
            (result (directory-child temporary "result")))
       (dynamic-wind
@@ -69,7 +97,7 @@
           (run-command (list "cp" "-a" "--" source work)
                        "unable to copy package source")
           (mkdir result)
-          (for-each (lambda (command) (run-build-command command work result))
+          (for-each (lambda (command) (run-build-command command work result environment))
                     (package-build-commands package))
           (unless (eq? 'directory (stat:type (lstat result)))
             (error "build output must be a directory" result))
