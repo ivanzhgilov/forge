@@ -35,3 +35,26 @@ jobs:
           path: logs/test.log
           if-no-files-found: warn
           retention-days: 14
+
+  initramfs-qemu:
+    name: Boot initramfs in QEMU
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            guile-3.0 make cpio gzip binutils busybox-static \
+            linux-image-virtual qemu-system-x86 seabios
+
+      - name: Boot initramfs in QEMU
+        run: |
+          kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' | sort -V | tail -n 1)
+          sudo install -m 0644 "$kernel" "$RUNNER_TEMP/vmlinuz"
+          make test-initramfs-qemu \
+            INITRAMFS_KERNEL="$RUNNER_TEMP/vmlinuz" \
+            INITRAMFS_BUSYBOX="$(command -v busybox)"
