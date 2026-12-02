@@ -68,7 +68,7 @@ log=$work/qemu.log
 ' "$busybox" "$work/tree" "$archive"
 
 timeout --kill-after=5s "$boot_timeout" qemu-system-x86_64 \
-    -accel tcg -m 256M -display none -monitor none -serial stdio \
+    -accel tcg -cpu max -m 256M -display none -monitor none -serial stdio \
     -nic none -no-reboot -kernel "$kernel" -initrd "$archive" \
     -append 'console=ttyS0' </dev/null >"$log" 2>&1 &
 qemu_pid=$!
