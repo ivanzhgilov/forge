@@ -3,7 +3,7 @@
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-13)
-  #:export (stage-initramfs))
+  #:export (stage-initramfs pack-initramfs))
 
 (define (require-static-elf path)
   (let* ((pipe (open-pipe* OPEN_READ "readelf" "-W" "-l" "-d" "--" path))
@@ -48,6 +48,44 @@
           (unless (and (zero? (system* "mv" "-nT" "--" tree destination))
                        (not (file-exists? tree)))
             (error "unable to publish initramfs tree" destination))
+          destination)
+        (lambda ()
+          (unless (zero? (system* "rm" "-rf" "--" temporary))
+            (error "unable to clean initramfs staging directory" temporary)))))))
+
+(define (pack-initramfs tree destination)
+  (unless (and (string? tree) (not (string-null? tree)))
+    (error "expected an initramfs tree path" tree))
+  (unless (and (string? destination) (not (string-null? destination)))
+    (error "expected an initramfs archive path" destination))
+
+  (let* ((tree (canonicalize-path tree))
+         (parent (canonicalize-path (dirname destination)))
+         (prefix (if (string=? parent "/") "/" (string-append parent "/")))
+         (destination (string-append prefix (basename destination))))
+    (unless (eq? 'directory (stat:type (stat tree)))
+      (error "expected an initramfs directory" tree))
+    (when (or (string=? tree "/")
+              (string-prefix? (string-append tree "/") prefix))
+      (error "initramfs archive must be outside the source tree" destination))
+
+    (let* ((temporary (mkdtemp (string-append prefix ".forge-initramfs-XXXXXX")))
+           (archive (string-append temporary "/archive.gz")))
+      (dynamic-wind
+        (lambda () #t)
+        (lambda ()
+          (unless (zero?
+                    (system* "/bin/sh" "-c"
+                             "cd \"$1\" && \
+                             find . -print0 > \"$2/entries\" && \
+                             cpio --null --create --format=newc --owner=0:0 --quiet \
+                             < \"$2/entries\" > \"$2/archive.cpio\" && \
+                             gzip -n -c -- \"$2/archive.cpio\" > \"$2/archive.gz\""
+                             "forge-initramfs-pack" tree temporary))
+            (error "unable to create compressed initramfs archive" tree))
+          (unless (and (zero? (system* "mv" "-nT" "--" archive destination))
+                       (not (file-exists? archive)))
+            (error "unable to publish initramfs archive" destination))
           destination)
         (lambda ()
           (unless (zero? (system* "rm" "-rf" "--" temporary))

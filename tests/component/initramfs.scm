@@ -7,7 +7,7 @@
   #:export (run-tests))
 
 (define (run-tests)
-  (test-begin "stage a minimal initramfs")
+  (test-begin "minimal initramfs")
 
   (let* ((root (mkdtemp "/tmp/forge-initramfs-test-XXXXXX"))
          (source (string-append root "/fixture.c"))
@@ -49,8 +49,37 @@
                      (file-exists? (string-append tree "/init")))
         (test-equal "clean staging directories on success and failure"
                     '("." ".." "dynamic" "fixture.c" "image tree" "static")
-                    (sort (scandir root) string<?)))
+                    (sort (scandir root) string<?))
+
+        (let ((archive (string-append root "/initramfs image.cpio.gz"))
+              (raw (string-append root "/image.cpio"))
+              (extracted (string-append root "/extracted")))
+          (test-error "reject archives placed inside the tree"
+                      #t (pack-initramfs tree (string-append tree "/archive.gz")))
+          (test-equal "publish a compressed archive"
+                      (string-append (canonicalize-path root) "/initramfs image.cpio.gz")
+                      (pack-initramfs tree archive))
+          (test-error "protect an existing archive"
+                      #t (pack-initramfs tree archive))
+          (mkdir extracted)
+          (unless (zero?
+                    (system* "/bin/sh" "-c"
+                             "gzip -dc -- \"$1\" > \"$2\" && cd \"$3\" && \
+                             cpio --extract --make-directories --no-absolute-filenames \
+                             --no-preserve-owner --quiet < \"$2\""
+                             "forge-initramfs-unpack" archive raw extracted))
+            (error "unable to unpack initramfs test archive"))
+          (test-equal "write the newc archive header"
+                      "070701"
+                      (call-with-input-file raw (lambda (port) (get-string-n port 6))))
+          (test-equal "preserve executable init and BusyBox entries"
+                      (list #o755 #o755)
+                      (map (lambda (file)
+                             (stat:perms (stat (string-append extracted file))))
+                           '("/init" "/bin/busybox")))
+          (test-equal "preserve the relative shell symlink"
+                      "busybox" (readlink (string-append extracted "/bin/sh")))))
       (lambda ()
         (system* "rm" "-rf" "--" root))))
 
-  (test-end "stage a minimal initramfs"))
+  (test-end "minimal initramfs"))
