@@ -9,6 +9,7 @@ MAIN ?= $(SRC_DIR)/main.scm
 GUILE_FLAGS ?= -L $(SRC_DIR) -L .
 
 BUILD_DIR ?= build
+PREFIX ?= /usr/local
 FORGE_BIN := $(BUILD_DIR)/bin/forge
 COMPILED_DIR := $(BUILD_DIR)/lib/forge
 MODULES := $(sort $(shell find "$(SRC_DIR)/forge" -type f -name '*.scm'))
@@ -21,9 +22,15 @@ INITRAMFS_KERNEL ?=
 INITRAMFS_BUSYBOX ?=
 INITRAMFS_QEMU_TIMEOUT ?= 60
 
-.PHONY: build run help version test test-initramfs-qemu clean clean-all clean-guile-cache
+.PHONY: build install run help version test test-initramfs-qemu clean clean-all clean-guile-cache
 
 build: $(FORGE_BIN) $(OBJECTS)
+
+install: build
+	@set -e; for module in $(OBJECTS:$(COMPILED_DIR)/%=%); do \
+		install -Dm644 "$(COMPILED_DIR)/$$module" "$(DESTDIR)$(PREFIX)/lib/forge/$$module"; \
+	done
+	install -Dm755 "$(FORGE_BIN)" "$(DESTDIR)$(PREFIX)/bin/forge"
 
 $(FORGE_BIN): $(SRC_DIR)/main.c Makefile
 	@mkdir -p "$(@D)"

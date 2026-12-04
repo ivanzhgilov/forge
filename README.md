@@ -4,6 +4,22 @@
 
 Проект вдохновлён архитектурными идеями [Nix](https://nixos.org/) и [GNU Guix](https://guix.gnu.org/).
 
+## Установка CLI
+
+Для сборки нужны Make, компилятор C, pkg-config и Guile 3.0 с заголовочными
+файлами и утилитой `guild`. Чтобы установить Forge для своего пользователя
+и проверить установку, выполните из корня репозитория:
+
+```sh
+make install PREFIX="$HOME/.local"
+"$HOME/.local/bin/forge" --version
+```
+
+По умолчанию `PREFIX=/usr/local`. Исполняемый файл устанавливается в
+`$(PREFIX)/bin`, а скомпилированные модули — в `$(PREFIX)/lib/forge`.
+Для подготовки пакета можно собрать дерево установки в отдельном каталоге,
+например `make install DESTDIR="$PWD/stage" PREFIX=/usr`.
+
 ## Сборка пакетов
 
 Для примера `hello` понадобятся Make, Guile, GNU Coreutils и компилятор C
