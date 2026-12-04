@@ -5,23 +5,26 @@
   #:export (run-profile))
 
 (define (show-profile-help port)
-  (display "Usage: forge profile PACKAGE [--version VERSION] --output PATH --store PATH\n" port)
+  (display "Usage: forge profile PACKAGE [--version VERSION] [--project DIR] [--package-directory DIR] [--output PATH] [--store PATH]\n" port)
   (newline port)
   (display "Create a profile for a package and its runtime dependencies.\n" port)
+  (display "  --project DIR            Root for package sources (default: current directory)\n" port)
+  (display "  --package-directory DIR  Recipe directory (default: PROJECT/packages)\n" port)
   (display "  --version VERSION  Select a specific version (default: newest)\n" port)
-  (display "  --output PATH      Destination for the profile\n" port)
-  (display "  --store PATH       Store directory for reusable build results\n" port))
+  (display "  --output PATH      Profile (default: PROJECT/profiles/NAME-VERSION)\n" port)
+  (display "  --store PATH       Store directory (default: PROJECT/store)\n" port))
 
-(define (build-profile plan package destination store)
+(define (build-profile plan package destination store project)
   (let ((work (mkdtemp "/tmp/forge-profile-cli-XXXXXX")))
     (dynamic-wind
       (lambda () #t)
       (lambda ()
-        (let ((outputs (build-plan plan (string-append work "/build") #:store-root store)))
+        (let ((outputs (build-plan plan (string-append work "/build") #:store-root store
+                                   #:source-root project)))
           (create-profile plan (list package) outputs destination)))
       (lambda ()
         (unless (zero? (system* "rm" "-rf" "--" work))
           (error "unable to clean temporary directory" work))))))
 
 (define (run-profile args)
-  (run-package-command "profile" args show-profile-help build-profile))
+  (run-package-command "profile" args "profiles" show-profile-help build-profile))
