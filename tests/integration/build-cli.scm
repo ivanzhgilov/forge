@@ -42,13 +42,15 @@
          (guile (readlink "/proc/self/exe"))
          (root (mkdtemp "/tmp/forge build cli-XXXXXX"))
          (build-log (string-append root "/build-count")))
-    (define (run-cli command output . args)
+    (define (invoke command . args)
       (apply command-result "/bin/sh" "-c"
              "cd \"$1\" && shift && exec \"$@\" 2>&1"
              "forge-package-cli-test" root
              guile "--no-auto-compile" "-L" (string-append project "/src")
              (string-append project "/src/main.scm")
-             command "hello" "--output" output "--store" "store" args))
+             command "hello" args))
+    (define (run-cli command output . args)
+      (apply invoke command "--output" output "--store" "store" args))
 
     (dynamic-wind
       (lambda () #t)
@@ -100,6 +102,29 @@
                        (string-contains (cadr missing) "available versions: 1.10, 1.2"))
           (test-assert "leave no output for an unavailable version"
                        (not (file-exists? (string-append root "/missing output")))))
+        (let ((default-build (invoke "build"))
+              (profile-path (string-append root "/profiles/hello-1.10")))
+          (test-equal "build succeeds with default paths" 0 (car default-build))
+          (test-equal "repeat a build with default paths"
+                      (list 0 (cadr default-build)) (invoke "build"))
+          (test-assert "default build publishes the selected version"
+                       (file-exists? (string-append root "/build/hello-1.10/package-1/bin/hello")))
+          (test-equal "create the default profile" (list 0 (string-append profile-path "\n"))
+                      (invoke "profile"))
+          (call-with-output-file (string-append root "/source/hello.c")
+                                 (lambda (port) (display "int main(void) { return 7; }" port)))
+          (test-equal "replace a profile after the source changes" 0 (car (invoke "profile")))
+          (test-equal "run the new generation" '(7 "")
+                      (command-result (string-append profile-path "/bin/hello")))
+          (call-with-output-file (string-append root "/source/hello.c")
+                                 (lambda (port) (display "invalid C" port)))
+          (test-equal "a failed rebuild reports an error" 1 (car (invoke "profile")))
+          (test-equal "the previous profile still runs" '(7 "")
+                      (command-result (string-append profile-path "/bin/hello")))
+          (copy-file "sources/hello/hello.c" (string-append root "/source/hello.c"))
+          (test-equal "refuse an unmanaged destination" 1
+                      (car (invoke "build" "--output" "source")))
+          (test-assert "preserve user files" (file-exists? (string-append root "/source/hello.c"))))
         (mkdir (string-append root "/my project"))
         (rename-file (string-append root "/source") (string-append root "/my project/source"))
         (rename-file (string-append root "/packages") (string-append root "/my project/packages"))
