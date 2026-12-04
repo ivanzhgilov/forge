@@ -4,6 +4,36 @@
 
 Проект вдохновлён архитектурными идеями [Nix](https://nixos.org/) и [GNU Guix](https://guix.gnu.org/).
 
+## Сборка пакетов
+
+Для примера `hello` понадобятся Make, Guile, GNU Coreutils и компилятор C
+(`cc`). Из корня проекта соберите пакет и запустите программу.
+
+```sh
+mkdir -p build
+hello_output=$(make -s run ARGS='build hello --output ./build/hello --store ./store')
+"$hello_output/bin/hello"
+```
+
+Программа выведет `Hello from Forge!`. Forge загружает рецепты из
+`packages/` и по умолчанию выбирает новейшую версию указанного пакета.
+
+- `--version VERSION` выбирает конкретную версию.
+- `--output PATH` задаёт новый каталог для результатов сборки и её зависимостей.
+  Родительский каталог должен существовать.
+- `--store PATH` задаёт хранилище, из которого Forge повторно использует
+  проверенные результаты. Команда выводит путь к собранному пакету в хранилище.
+
+Чтобы повторить сборку `hello` версии `1.0`, укажите новый каталог
+`--output` и то же хранилище.
+
+```sh
+make run ARGS='build hello --version 1.0 --output ./build/hello-repeat --store ./store'
+```
+
+Если рецепт, исходники и выходы зависимостей совпадают с первой сборкой,
+Forge вернёт путь к уже сохранённому результату.
+
 ## Сборка initramfs
 
 Для сборки нужны Make, Guile, GNU Coreutils, GNU cpio, gzip, GNU binutils и
