@@ -78,3 +78,12 @@ make test-initramfs-qemu INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/pa
 `Forge initramfs ready`. Если загрузка не дошла до `/init`, тест выводит
 лог QEMU и завершается с ошибкой. Лимит загрузки по умолчанию составляет
 60 секунд. Его можно изменить через `INITRAMFS_QEMU_TIMEOUT`.
+
+## Очистка
+
+`make clean` удаляет `build/`, `logs/`, архивы `*.cpio` и `*.cpio.gz` в корне
+проекта и оставшиеся там временные каталоги упаковки initramfs. Хранилище
+и профили сохраняются для следующих запусков.
+
+Цель `clean-all` сначала выполняет `clean`,
+затем удаляет `profiles/` и `store/` в корне проекта.
