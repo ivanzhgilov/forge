@@ -22,7 +22,13 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y guile-3.0 make gcc libc6-dev cpio gzip
+          sudo apt-get install --no-install-recommends -y guile-3.0-dev pkg-config make gcc libc6-dev cpio gzip
+
+      - name: Check installed CLI outside the source tree
+        run: |
+          make install DESTDIR="$RUNNER_TEMP/stage" PREFIX=/usr
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/stage/usr/bin/forge" --version | grep -E '^Forge [0-9]'
 
       - name: Run tests
         run: make test

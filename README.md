@@ -4,6 +4,22 @@
 
 Проект вдохновлён архитектурными идеями [Nix](https://nixos.org/) и [GNU Guix](https://guix.gnu.org/).
 
+## Установка CLI
+
+Для сборки нужны Make, компилятор C, pkg-config и Guile 3.0 с заголовочными
+файлами и утилитой `guild`. Чтобы установить Forge для своего пользователя
+и проверить установку, выполните из корня репозитория:
+
+```sh
+make install PREFIX="$HOME/.local"
+"$HOME/.local/bin/forge" --version
+```
+
+По умолчанию `PREFIX=/usr/local`. Исполняемый файл устанавливается в
+`$(PREFIX)/bin`, а скомпилированные модули — в `$(PREFIX)/lib/forge`.
+Для подготовки пакета можно собрать дерево установки в отдельном каталоге,
+например `make install DESTDIR="$PWD/stage" PREFIX=/usr`.
+
 ## Сборка пакетов
 
 Для примера `hello` понадобятся Make, Guile, GNU Coreutils и компилятор C
@@ -78,3 +94,12 @@ make test-initramfs-qemu INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/pa
 `Forge initramfs ready`. Если загрузка не дошла до `/init`, тест выводит
 лог QEMU и завершается с ошибкой. Лимит загрузки по умолчанию составляет
 60 секунд. Его можно изменить через `INITRAMFS_QEMU_TIMEOUT`.
+
+## Очистка
+
+`make clean` удаляет `build/`, `logs/`, архивы `*.cpio` и `*.cpio.gz` в корне
+проекта и оставшиеся там временные каталоги упаковки initramfs. Хранилище
+и профили сохраняются для следующих запусков.
+
+Цель `clean-all` сначала выполняет `clean`,
+затем удаляет `profiles/` и `store/` в корне проекта.
