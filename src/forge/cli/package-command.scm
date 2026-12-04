@@ -7,13 +7,13 @@
   #:use-module (srfi srfi-13)
   #:export (run-package-command))
 
-(define (parse-package-options args usage-error)
+(define (parse-package-options args allowed usage-error)
   (let loop ((remaining args)
              (options '()))
     (match remaining
            (() options)
            ((option value rest ...)
-            (unless (member option '("--version" "--output" "--store"))
+            (unless (member option allowed)
               (usage-error (format #f "unknown option ~a" option)))
             (when (assoc option options)
               (usage-error (format #f "duplicate option ~a" option)))
@@ -22,6 +22,13 @@
             (loop rest (acons option value options)))
            ((option)
             (usage-error (format #f "unexpected argument or missing value: ~a" option))))))
+
+(define (resolve-directory path hint)
+  (let ((absolute (if (absolute-file-name? path) path
+                    (string-append (getcwd) "/" path))))
+    (unless (and (file-exists? absolute) (file-is-directory? absolute))
+      (error hint absolute))
+    (canonicalize-path absolute)))
 
 (define (select-package catalog name requested-version)
   (let ((packages (package-catalog-find catalog name)))
@@ -45,7 +52,7 @@
                                           ", ")))))
         (car ordered)))))
 
-(define (run-package-command command args show-help action)
+(define* (run-package-command command args show-help action #:key (extra-options '()))
   (define (usage-error message)
     (let ((port (current-error-port)))
       (format port "forge ~a: ~a\n" command message)
@@ -58,17 +65,24 @@
          ((name rest ...)
           (when (or (string-null? name) (string-prefix? "-" name))
             (usage-error "expected a package name before the options"))
-          (let* ((options (parse-package-options rest usage-error))
+          (let* ((allowed (append '("--version" "--output" "--store") extra-options))
+                 (options (parse-package-options rest allowed usage-error))
                  (output (assoc-ref options "--output"))
                  (store (assoc-ref options "--store")))
             (unless (and output store)
               (usage-error "both --output and --store are required"))
             (catch #t
                    (lambda ()
-                     (let* ((catalog (load-package-catalog "packages"))
+                     (let* ((project (resolve-directory (or (assoc-ref options "--project") (getcwd))
+                                                        "project directory not found; check --project"))
+                            (directory (or (assoc-ref options "--package-directory")
+                                           (string-append project "/packages")))
+                            (catalog (load-package-catalog
+                                       (resolve-directory directory
+                                                          "recipe directory not found; check --project or --package-directory")))
                             (package (select-package catalog name (assoc-ref options "--version")))
                             (plan (resolve-dependencies catalog package)))
-                       (display (action plan package output store))
+                       (display (action plan package output store project))
                        (newline)))
                    (lambda (key . details)
                      (let ((port (current-error-port)))

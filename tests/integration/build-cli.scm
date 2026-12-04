@@ -77,29 +77,38 @@
               (test-equal "build the requested older version"
                           "1.2\n" (call-with-input-file (string-append path "/version") get-string-all))
               (test-group "create a profile from a stored build"
-                (let* ((builds-before (call-with-input-file build-log get-string-all))
-                       (destination (string-append (canonicalize-path root) "/hello profile"))
-                       (profile (run-cli "profile" "hello profile" "--version" "1.2"))
-                       (program (string-append destination "/bin/hello")))
-                  (test-equal "profile creation succeeds and reports its path"
-                              (list 0 (string-append destination "\n"))
-                              profile)
-                  (when (equal? 0 (car profile))
-                    (test-equal "link hello directly to the stored output"
-                                (string-append path "/bin/hello")
-                                (readlink program))
-                    (test-equal "run hello from the profile"
-                                '(0 "Hello from Forge!\n")
-                                (command-result program)))
-                  (test-equal "profile creation does not run the recipe again"
-                              builds-before
-                              (call-with-input-file build-log get-string-all)))))))
+                          (let* ((builds-before (call-with-input-file build-log get-string-all))
+                                 (destination (string-append (canonicalize-path root) "/hello profile"))
+                                 (profile (run-cli "profile" "hello profile" "--version" "1.2"))
+                                 (program (string-append destination "/bin/hello")))
+                            (test-equal "profile creation succeeds and reports its path"
+                                        (list 0 (string-append destination "\n"))
+                                        profile)
+                            (when (equal? 0 (car profile))
+                              (test-equal "link hello directly to the stored output"
+                                          (string-append path "/bin/hello")
+                                          (readlink program))
+                              (test-equal "run hello from the profile"
+                                          '(0 "Hello from Forge!\n")
+                                          (command-result program)))
+                            (test-equal "profile creation does not run the recipe again"
+                                        builds-before
+                                        (call-with-input-file build-log get-string-all)))))))
         (let ((missing (run-cli "build" "missing output" "--version" "9.0")))
           (test-equal "reject an unavailable version" 1 (car missing))
           (test-assert "report the available versions"
                        (string-contains (cadr missing) "available versions: 1.10, 1.2"))
           (test-assert "leave no output for an unavailable version"
-                       (not (file-exists? (string-append root "/missing output"))))))
+                       (not (file-exists? (string-append root "/missing output")))))
+        (mkdir (string-append root "/my project"))
+        (rename-file (string-append root "/source") (string-append root "/my project/source"))
+        (rename-file (string-append root "/packages") (string-append root "/my project/packages"))
+        (test-equal "resolve the default recipes and sources from the selected project"
+                    0 (car (run-cli "build" "project output" "--project" "my project")))
+        (rename-file (string-append root "/my project/packages") (string-append root "/recipes"))
+        (test-equal "resolve an explicit recipe directory from the invoking directory"
+                    0 (car (run-cli "build" "custom output" "--package-directory" "recipes"
+                                    "--project" "my project"))))
       (lambda ()
         (system* "rm" "-rf" "--" root))))
 

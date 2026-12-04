@@ -12,12 +12,13 @@
   (display "  --output PATH      Destination for the profile\n" port)
   (display "  --store PATH       Store directory for reusable build results\n" port))
 
-(define (build-profile plan package destination store)
+(define (build-profile plan package destination store project)
   (let ((work (mkdtemp "/tmp/forge-profile-cli-XXXXXX")))
     (dynamic-wind
       (lambda () #t)
       (lambda ()
-        (let ((outputs (build-plan plan (string-append work "/build") #:store-root store)))
+        (let ((outputs (build-plan plan (string-append work "/build") #:store-root store
+                                   #:source-root project)))
           (create-profile plan (list package) outputs destination)))
       (lambda ()
         (unless (zero? (system* "rm" "-rf" "--" work))
