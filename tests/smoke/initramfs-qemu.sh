@@ -60,12 +60,7 @@ trap 'exit 143' TERM
 
 archive=$work/initramfs.cpio.gz
 log=$work/qemu.log
-"$@" -c '
-(use-modules (forge initramfs) (ice-9 match))
-(match (cdr (command-line))
-  ((busybox tree archive)
-   (pack-initramfs (stage-initramfs busybox tree) archive)))
-' "$busybox" "$work/tree" "$archive"
+"$@" initramfs --busybox "$busybox" --output "$archive"
 
 timeout --kill-after=5s "$boot_timeout" qemu-system-x86_64 \
     -accel tcg -cpu max -m 256M -display none -monitor none -serial stdio \
