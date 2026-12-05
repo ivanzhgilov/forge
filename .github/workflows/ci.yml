@@ -27,8 +27,15 @@ jobs:
       - name: Check installed CLI outside the source tree
         run: |
           make install DESTDIR="$RUNNER_TEMP/stage" PREFIX=/usr
+          project=$(mktemp -d "$RUNNER_TEMP/forge-project.XXXXXX")
+          cp -R packages sources "$project/"
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/stage/usr/bin/forge" --version | grep -E '^Forge [0-9]'
+          forge="$RUNNER_TEMP/stage/usr/bin/forge"
+          "$forge" --version | grep -E '^Forge [0-9]'
+          output=$("$forge" build hello --project "$project")
+          profile=$("$forge" profile hello --project "$project")
+          test "$("$output/bin/hello")" = 'Hello from Forge!'
+          test "$("$profile/bin/hello")" = 'Hello from Forge!'
 
       - name: Run tests
         run: make test
