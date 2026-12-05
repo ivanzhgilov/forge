@@ -42,13 +42,15 @@
          (guile (readlink "/proc/self/exe"))
          (root (mkdtemp "/tmp/forge build cli-XXXXXX"))
          (build-log (string-append root "/build-count")))
-    (define (invoke command . args)
+    (define (invoke-packages command . args)
       (apply command-result "/bin/sh" "-c"
              "cd \"$1\" && shift && exec \"$@\" 2>&1"
              "forge-package-cli-test" root
              guile "--no-auto-compile" "-L" (string-append project "/src")
              (string-append project "/src/main.scm")
-             command "hello" args))
+             command args))
+    (define (invoke command . args)
+      (apply invoke-packages command "hello" args))
     (define (run-cli command output . args)
       (apply invoke command "--output" output "--store" "store" args))
 
@@ -59,6 +61,27 @@
         (mkdir (string-append root "/source"))
         (copy-file "sources/hello/hello.c" (string-append root "/source/hello.c"))
         (write-hello-recipes (string-append root "/packages/hello.scm") build-log)
+        (copy-file "tests/fixtures/consumers.scm" (string-append root "/packages/consumers.scm"))
+        (test-equal "resolve every name before starting any build"
+                    1 (car (invoke-packages "build" "left" "absent")))
+        (test-assert "unknown second name leaves the dependency unbuilt"
+                     (not (file-exists? build-log)))
+        (test-equal "reject a version for multiple packages"
+                    2 (car (invoke-packages "build" "left" "right" "--version" "1.0")))
+        (let ((result (invoke-packages "build" "right" "left" "--output" "batch output")))
+          (test-equal "build two packages into a new output directory" 0 (car result))
+          (when (zero? (car result))
+            (test-equal "print stored outputs in argument order"
+                        '("right" "left")
+                        (map (lambda (path)
+                               (call-with-input-file (string-append path "/name") get-string-all))
+                             (string-split (string-trim-right (cadr result)) #\newline)))
+            (for-each (lambda (name)
+                        (test-assert "publish each versioned output"
+                                     (file-is-directory? (string-append root "/batch output/" name "-1.0"))))
+                      '("right" "left"))
+            (test-equal "build the shared dependency exactly once"
+                        "1.10\n" (call-with-input-file build-log get-string-all))))
         (let* ((first (run-cli "build" "first output"))
                (latest (string-trim-right (cadr first))))
           (test-equal "build succeeds without a version" 0 (car first))

@@ -53,17 +53,16 @@
                                           ", ")))))
         (car ordered)))))
 
-(define (default-output project directory package)
-  (let* ((parent (string-append project "/" directory))
-         (label (string-append (package-name package) "-"
-                               (version->string (package-version package)))))
+(define (versioned-output parent package)
+  (let ((label (string-append (package-name package) "-"
+                              (version->string (package-version package)))))
     (when (string-contains label "/")
-      (error "use --output for package names containing a slash" label))
+      (error "build this package separately with an explicit --output" label))
     (unless (zero? (system* "mkdir" "-p" "--" parent))
       (error "cannot create default output directory" parent))
     (string-append parent "/" label)))
 
-(define (run-package-command command args default-directory show-help action)
+(define* (run-package-command command args default-directory show-help action #:key multiple?)
   (define (usage-error message)
     (let ((port (current-error-port)))
       (format port "forge ~a: ~a\n" command message)
@@ -77,7 +76,17 @@
           (when (or (string-null? name) (string-prefix? "-" name))
             (usage-error "expected a package name before the options"))
           (let* ((allowed '("--version" "--output" "--store" "--project" "--package-directory"))
-                 (options (parse-package-options rest allowed usage-error)))
+                 (names (if multiple?
+                          (take-while (lambda (arg) (not (string-prefix? "-" arg))) args)
+                          (list name)))
+                 (options (parse-package-options (drop args (length names)) allowed usage-error))
+                 (many? (pair? (cdr names)))
+                 (version (assoc-ref options "--version"))
+                 (destination (assoc-ref options "--output")))
+            (when (any string-null? names)
+              (usage-error "empty package name"))
+            (when (and many? version)
+              (usage-error "--version requires a single package"))
             (catch #t
                    (lambda ()
                      (let* ((project (resolve-directory (or (assoc-ref options "--project") (getcwd))
@@ -87,15 +96,23 @@
                             (catalog (load-package-catalog
                                        (resolve-directory directory
                                                           "recipe directory not found; check --project or --package-directory")))
-                            (package (select-package catalog name (assoc-ref options "--version")))
-                            (plan (resolve-dependencies catalog package))
+                            (packages (map (lambda (n) (select-package catalog n version)) names))
+                            (plans (map (lambda (p) (resolve-dependencies catalog p)) packages))
                             (store (or (assoc-ref options "--store") (string-append project "/store")))
-                            (output (or (assoc-ref options "--output")
-                                        (default-output project default-directory package))))
-                       (display (publish-output output store
-                                                (lambda (staged)
-                                                  (action plan package staged store project))))
-                       (newline)))
+                            (outputs (if (and destination (not many?))
+                                       (list destination)
+                                       (map (lambda (p)
+                                              (versioned-output
+                                                (or destination (string-append project "/" default-directory))
+                                                p))
+                                            packages))))
+                       (for-each
+                         (lambda (package plan output)
+                           (display (publish-output output store
+                                                    (lambda (staged)
+                                                      (action plan package staged store project))))
+                           (newline))
+                         packages plans outputs)))
                    (lambda (key . details)
                      (let ((port (current-error-port)))
                        (format port "forge ~a: " command)
