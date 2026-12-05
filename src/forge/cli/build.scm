@@ -17,5 +17,4 @@
   (run-package-command "build" args "build" show-build-help
                        (lambda (plan package output store project)
                          (assq-ref (build-plan plan output #:store-root store
-                                               #:source-root project) package))
-                       #:multiple? #t))
+                                               #:source-root project) package))))

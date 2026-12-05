@@ -62,7 +62,7 @@
       (error "cannot create default output directory" parent))
     (string-append parent "/" label)))
 
-(define* (run-package-command command args default-directory show-help action #:key multiple?)
+(define (run-package-command command args default-directory show-help action)
   (define (usage-error message)
     (let ((port (current-error-port)))
       (format port "forge ~a: ~a\n" command message)
@@ -76,9 +76,7 @@
           (when (or (string-null? name) (string-prefix? "-" name))
             (usage-error "expected a package name before the options"))
           (let* ((allowed '("--version" "--output" "--store" "--project" "--package-directory"))
-                 (names (if multiple?
-                          (take-while (lambda (arg) (not (string-prefix? "-" arg))) args)
-                          (list name)))
+                 (names (take-while (lambda (arg) (not (string-prefix? "-" arg))) args))
                  (options (parse-package-options (drop args (length names)) allowed usage-error))
                  (many? (pair? (cdr names)))
                  (version (assoc-ref options "--version"))

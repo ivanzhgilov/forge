@@ -13,7 +13,7 @@ _forge_complete() {
                     [[ $cur == -* ]] || return 0
                 else
                     choices='--project --package-directory --store --output'
-                    if [[ ${COMP_WORDS[1]} == profile || ${COMP_WORDS[3]:-} == -* || $COMP_CWORD == 3 ]]; then
+                    if [[ ${COMP_WORDS[3]:-} == -* || $COMP_CWORD == 3 ]]; then
                         choices+=' --version'
                     fi
                 fi

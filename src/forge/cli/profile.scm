@@ -5,13 +5,14 @@
   #:export (run-profile))
 
 (define (show-profile-help port)
-  (display "Usage: forge profile PACKAGE [--version VERSION] [--project DIR] [--package-directory DIR] [--output PATH] [--store PATH]\n" port)
+  (display "Usage: forge profile PACKAGE [PACKAGE ...] [--version VERSION] [--project DIR] [--package-directory DIR] [--output PATH] [--store PATH]\n" port)
   (newline port)
-  (display "Create a profile for a package and its runtime dependencies.\n" port)
+  (display "Create a separate profile with runtime dependencies for each package.\n" port)
+  (display "Print one profile path per line in argument order.\n" port)
   (display "  --project DIR            Root for package sources (default: current directory)\n" port)
   (display "  --package-directory DIR  Recipe directory (default: PROJECT/packages)\n" port)
-  (display "  --version VERSION  Select a specific version (default: newest)\n" port)
-  (display "  --output PATH      Profile (default: PROJECT/profiles/NAME-VERSION)\n" port)
+  (display "  --version VERSION  Select a version for a single package (default: newest)\n" port)
+  (display "  --output PATH      Exact profile for one package, parent of NAME-VERSION profiles for several\n" port)
   (display "  --store PATH       Store directory (default: PROJECT/store)\n" port))
 
 (define (build-profile plan package destination store project)
