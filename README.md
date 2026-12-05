@@ -83,6 +83,16 @@ make run ARGS='initramfs --busybox /path/to/busybox --output initramfs.cpio.gz'
 
 ## Проверка загрузки initramfs в QEMU
 
+Для ручного запуска выполните:
+
+```sh
+make run-qemu INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/path/to/busybox
+```
+
+Forge соберёт временный initramfs и загрузит его в QEMU. После сообщения
+`Forge initramfs ready` можно вводить команды BusyBox, например
+`/bin/busybox ls /`. Чтобы закрыть QEMU, нажмите `Ctrl+A`, затем `x`.
+
 Для проверки дополнительно нужны `qemu-system-x86_64` и загрузочный образ
 ядра Linux x86_64 с поддержкой gzip initramfs и последовательной консоли.
 

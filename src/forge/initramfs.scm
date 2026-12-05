@@ -42,7 +42,12 @@
           (symlink "busybox" (string-append tree "/bin/sh"))
           (call-with-output-file init
                                  (lambda (port)
-                                   (display "#!/bin/sh\nprintf '%s\\n' 'Forge initramfs ready'\nexec /bin/sh -i\n"
+                                   (display "#!/bin/sh
+                                            export PATH=/bin
+                                            /bin/busybox --install -s /bin || exit 1
+                                            printf '%s\\n' 'Forge initramfs ready'
+                                            exec /bin/sh -i
+                                            "
                                             port)))
           (chmod init #o755)
           (unless (and (zero? (system* "mv" "-nT" "--" tree destination))

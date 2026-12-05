@@ -22,7 +22,7 @@ INITRAMFS_KERNEL ?=
 INITRAMFS_BUSYBOX ?=
 INITRAMFS_QEMU_TIMEOUT ?= 60
 
-.PHONY: build install run help version test test-initramfs-qemu clean clean-all clean-guile-cache
+.PHONY: build install run run-qemu help version test test-initramfs-qemu clean clean-all clean-guile-cache
 
 build: $(FORGE_BIN) $(OBJECTS)
 
@@ -54,8 +54,11 @@ test:
 	@mkdir -p "$(dir $(TEST_LOG))"
 	$(GUILE) $(GUILE_FLAGS) $(TEST_RUNNER) "$(TEST_LOG)"
 
-test-initramfs-qemu: export INITRAMFS_KERNEL := $(INITRAMFS_KERNEL)
-test-initramfs-qemu: export INITRAMFS_BUSYBOX := $(INITRAMFS_BUSYBOX)
+run-qemu test-initramfs-qemu: export INITRAMFS_KERNEL := $(INITRAMFS_KERNEL)
+run-qemu test-initramfs-qemu: export INITRAMFS_BUSYBOX := $(INITRAMFS_BUSYBOX)
+run-qemu:
+	sh scripts/run-qemu.sh $(GUILE) $(GUILE_FLAGS) $(MAIN)
+
 test-initramfs-qemu: export INITRAMFS_QEMU_TIMEOUT := $(INITRAMFS_QEMU_TIMEOUT)
 test-initramfs-qemu:
 	sh tests/smoke/initramfs-qemu.sh $(GUILE) $(GUILE_FLAGS) $(MAIN)
