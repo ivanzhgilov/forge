@@ -46,7 +46,7 @@
   (for-each (lambda (profile)
               (unless (file-is-directory? profile)
                 (error "expected a profile directory" profile))
-              (visit profile tree '()))
+              (visit profile (string-append tree "/profile") '()))
             profiles))
 
 (define* (stage-initramfs busybox destination #:key (profiles '()))
@@ -70,6 +70,8 @@
         (lambda ()
           (mkdir tree)
           (mkdir (string-append tree "/bin"))
+          (mkdir (string-append tree "/usr"))
+          (mkdir (string-append tree "/usr/bin"))
           (copy-file source binary)
           (require-static-elf binary)
           (chmod binary #o755)
@@ -77,8 +79,8 @@
           (call-with-output-file init
                                  (lambda (port)
                                    (display "#!/bin/sh
-                                            export PATH=/bin
-                                            /bin/busybox --install -s /bin || exit 1
+                                            export PATH=/profile/bin:/bin:/usr/bin
+                                            /bin/busybox --install -s /usr/bin || exit 1
                                             printf '%s\\n' 'Forge initramfs ready'
                                             exec /bin/sh -i
                                             "

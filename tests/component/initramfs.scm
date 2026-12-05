@@ -64,7 +64,7 @@
           (test-equal "stage a single profile"
                       combined (stage-initramfs static combined #:profiles (list first)))
           (test-assert "one profile contributes only its own paths"
-                       (not (file-exists? (string-append combined "/bin/second"))))
+                       (not (file-exists? (string-append combined "/profile/bin/second"))))
           (stage-initramfs static (string-append root "/merged") #:profiles (list first second))
           (symlink dynamic (string-append second "/bin/first"))
           (test-error "reject different sources for the same profile path"
@@ -91,11 +91,16 @@
                              "forge-initramfs-unpack" archive raw extracted))
             (error "unable to unpack initramfs test archive"))
           (for-each (lambda (name)
-                      (let ((program (string-append extracted "/bin/" name)))
+                      (let ((program (string-append extracted "/profile/bin/" name)))
                         (test-equal "archive contains the executable, independent of the store"
                                     'regular (stat:type (lstat program)))
                         (test-equal "run the extracted profile executable" 0 (system* program))))
                     '("first" "second" "shared"))
+          (test-equal "keep only BusyBox and the shell in the boot bin directory"
+                      '("." ".." "busybox" "sh")
+                      (scandir (string-append extracted "/bin")))
+          (test-assert "provide a directory for BusyBox applet links"
+                       (file-is-directory? (string-append extracted "/usr/bin")))
           (test-equal "write the newc archive header"
                       "070701"
                       (call-with-input-file raw (lambda (port) (get-string-n port 6))))
