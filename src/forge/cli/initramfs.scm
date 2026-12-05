@@ -4,9 +4,10 @@
   #:export (run-initramfs))
 
 (define (show-initramfs-help port)
-  (display "Usage: forge initramfs --busybox PATH --output PATH\n" port)
+  (display "Usage: forge initramfs --busybox PATH --output PATH [--profile DIR ...]\n" port)
   (newline port)
   (display "  --busybox PATH   Statically linked BusyBox executable\n" port)
+  (display "  --profile DIR    Include a profile (repeatable)\n" port)
   (display "  --output PATH    Destination for the compressed archive\n" port))
 
 (define (initramfs-usage-error)
@@ -15,7 +16,7 @@
     (show-initramfs-help port))
   (exit 2))
 
-(define (build-initramfs busybox output)
+(define (build-initramfs busybox output profiles)
   (when (or (string=? busybox "") (string=? output ""))
     (initramfs-usage-error))
   (catch #t
@@ -25,7 +26,7 @@
              (dynamic-wind
                (lambda () #t)
                (lambda ()
-                 (stage-initramfs busybox tree)
+                 (stage-initramfs busybox tree #:profiles profiles)
                  (display (pack-initramfs tree output))
                  (newline))
                (lambda ()
@@ -38,10 +39,21 @@
            (exit 1))))
 
 (define (run-initramfs args)
-  (match args
-         ((or ("-h") ("--help"))
-          (show-initramfs-help (current-output-port)))
-         ((or ("--busybox" busybox "--output" output)
-              ("--output" output "--busybox" busybox))
-          (build-initramfs busybox output))
-         (_ (initramfs-usage-error))))
+  (if (member args '(("-h") ("--help")))
+    (show-initramfs-help (current-output-port))
+    (let loop ((rest args) (busybox #f) (output #f) (profiles '()))
+      (match rest
+             (() (if (and busybox output)
+                   (build-initramfs busybox output (reverse profiles))
+                   (initramfs-usage-error)))
+             ((option value more ...)
+              (when (or (string=? value "") (string-prefix? "--" value))
+                (initramfs-usage-error))
+              (cond
+                ((and (string=? option "--busybox") (not busybox))
+                 (loop more value output profiles))
+                ((and (string=? option "--output") (not output))
+                 (loop more busybox value profiles))
+                ((string=? option "--profile") (loop more busybox output (cons value profiles)))
+                (else (initramfs-usage-error))))
+             (_ (initramfs-usage-error))))))
