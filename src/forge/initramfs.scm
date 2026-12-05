@@ -1,4 +1,5 @@
 (define-module (forge initramfs)
+  #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
@@ -15,7 +16,40 @@
                  (not (string-contains headers "(NEEDED)")))
       (error "expected a statically linked BusyBox executable" path))))
 
-(define (stage-initramfs busybox destination)
+(define (merge-profiles profiles tree)
+  (define origins (make-hash-table))
+  (define (visit source target ancestors)
+    (let* ((path (canonicalize-path source))
+           (info (stat path))
+           (existing (false-if-exception (lstat target))))
+      (case (stat:type info)
+        ((directory)
+         (when (or (member path ancestors) (string=? path tree))
+           (error "recursive profile directory" source))
+         (when (and existing (not (eq? (stat:type existing) 'directory)))
+           (error "initramfs path conflict" target source))
+         (unless existing (mkdir target))
+         (for-each
+           (lambda (name)
+             (visit (string-append path "/" name) (string-append target "/" name)
+                    (cons path ancestors)))
+           (scandir path (lambda (name) (not (member name '("." "..")))))))
+        ((regular)
+         (cond
+           ((not existing)
+            (copy-file path target)
+            (chmod target (stat:perms info))
+            (hash-set! origins target path))
+           ((not (equal? path (hash-ref origins target)))
+            (error "initramfs path conflict" target source))))
+        (else (error "unsupported profile entry" source)))))
+  (for-each (lambda (profile)
+              (unless (file-is-directory? profile)
+                (error "expected a profile directory" profile))
+              (visit profile (string-append tree "/profile") '()))
+            profiles))
+
+(define* (stage-initramfs busybox destination #:key (profiles '()))
   (unless (and (string? busybox) (not (string-null? busybox)))
     (error "expected a BusyBox path" busybox))
   (unless (and (string? destination) (not (string-null? destination)))
@@ -36,6 +70,8 @@
         (lambda ()
           (mkdir tree)
           (mkdir (string-append tree "/bin"))
+          (mkdir (string-append tree "/usr"))
+          (mkdir (string-append tree "/usr/bin"))
           (copy-file source binary)
           (require-static-elf binary)
           (chmod binary #o755)
@@ -43,13 +79,14 @@
           (call-with-output-file init
                                  (lambda (port)
                                    (display "#!/bin/sh
-                                            export PATH=/bin
-                                            /bin/busybox --install -s /bin || exit 1
+                                            export PATH=/profile/bin:/bin:/usr/bin
+                                            /bin/busybox --install -s /usr/bin || exit 1
                                             printf '%s\\n' 'Forge initramfs ready'
                                             exec /bin/sh -i
                                             "
                                             port)))
           (chmod init #o755)
+          (merge-profiles profiles tree)
           (unless (and (zero? (system* "mv" "-nT" "--" tree destination))
                        (not (file-exists? tree)))
             (error "unable to publish initramfs tree" destination))

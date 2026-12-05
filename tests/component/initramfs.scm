@@ -51,6 +51,27 @@
                     '("." ".." "dynamic" "fixture.c" "image tree" "static")
                     (sort (scandir root) string<?))
 
+        (let ((first (string-append root "/profile one"))
+              (second (string-append root "/profile two"))
+              (combined (string-append root "/combined")))
+          (for-each (lambda (profile)
+                      (mkdir profile)
+                      (mkdir (string-append profile "/bin"))
+                      (symlink static (string-append profile "/bin/shared")))
+                    (list first second))
+          (symlink static (string-append first "/bin/first"))
+          (symlink static (string-append second "/bin/second"))
+          (test-equal "stage a single profile"
+                      combined (stage-initramfs static combined #:profiles (list first)))
+          (test-assert "one profile contributes only its own paths"
+                       (not (file-exists? (string-append combined "/profile/bin/second"))))
+          (stage-initramfs static (string-append root "/merged") #:profiles (list first second))
+          (symlink dynamic (string-append second "/bin/first"))
+          (test-error "reject different sources for the same profile path"
+                      #t (stage-initramfs static rejected #:profiles (list first second)))
+          (test-assert "do not publish a conflicting image" (not (file-exists? rejected)))
+          (delete-file static))
+
         (let ((archive (string-append root "/initramfs image.cpio.gz"))
               (raw (string-append root "/image.cpio"))
               (extracted (string-append root "/extracted")))
@@ -58,9 +79,9 @@
                       #t (pack-initramfs tree (string-append tree "/archive.gz")))
           (test-equal "publish a compressed archive"
                       (string-append (canonicalize-path root) "/initramfs image.cpio.gz")
-                      (pack-initramfs tree archive))
+                      (pack-initramfs (string-append root "/merged") archive))
           (test-error "protect an existing archive"
-                      #t (pack-initramfs tree archive))
+                      #t (pack-initramfs (string-append root "/merged") archive))
           (mkdir extracted)
           (unless (zero?
                     (system* "/bin/sh" "-c"
@@ -69,6 +90,17 @@
                              --no-preserve-owner --quiet < \"$2\""
                              "forge-initramfs-unpack" archive raw extracted))
             (error "unable to unpack initramfs test archive"))
+          (for-each (lambda (name)
+                      (let ((program (string-append extracted "/profile/bin/" name)))
+                        (test-equal "archive contains the executable, independent of the store"
+                                    'regular (stat:type (lstat program)))
+                        (test-equal "run the extracted profile executable" 0 (system* program))))
+                    '("first" "second" "shared"))
+          (test-equal "keep only BusyBox and the shell in the boot bin directory"
+                      '("." ".." "busybox" "sh")
+                      (scandir (string-append extracted "/bin")))
+          (test-assert "provide a directory for BusyBox applet links"
+                       (file-is-directory? (string-append extracted "/usr/bin")))
           (test-equal "write the newc archive header"
                       "070701"
                       (call-with-input-file raw (lambda (port) (get-string-n port 6))))

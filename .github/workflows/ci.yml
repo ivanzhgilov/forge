@@ -61,13 +61,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            guile-3.0 make cpio gzip binutils busybox-static \
+            guile-3.0 make cpio gzip binutils busybox-static nasm gcc libc6-dev \
             linux-image-virtual qemu-system-x86 seabios
 
       - name: Boot initramfs in QEMU
         run: |
           kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' | sort -V | tail -n 1)
           sudo install -m 0644 "$kernel" "$RUNNER_TEMP/vmlinuz"
-          make test-initramfs-qemu \
-            INITRAMFS_KERNEL="$RUNNER_TEMP/vmlinuz" \
-            INITRAMFS_BUSYBOX="$(command -v busybox)"
+          export INITRAMFS_KERNEL="$RUNNER_TEMP/vmlinuz"
+          export INITRAMFS_BUSYBOX="$(command -v busybox)"
+          make test-initramfs-qemu
+          profiles=$(guile -L src -L . src/main.scm profile hello dictionary greeting --output "$RUNNER_TEMP/guest profiles")
+          INITRAMFS_PROFILES="$profiles" INITRAMFS_TEST_DICTIONARY=1 make test-initramfs-qemu

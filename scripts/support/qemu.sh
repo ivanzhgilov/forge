@@ -1,4 +1,5 @@
 prepare_initramfs() {
+    rdinit=
     kernel=$(sh scripts/support/find-kernel.sh)
     busybox=$(sh scripts/support/find-busybox.sh)
     for command in qemu-system-x86_64 cpio gzip readelf; do
@@ -8,7 +9,13 @@ prepare_initramfs() {
         fi
     done
     archive=$work/initramfs.cpio.gz
-    "$@" initramfs --busybox "$busybox" --output "$archive"
+    set -- "$@" initramfs --busybox "$busybox" --output "$archive"
+    while IFS= read -r profile; do
+        [ -z "$profile" ] || set -- "$@" --profile "$profile"
+    done <<EOF
+${INITRAMFS_PROFILES:-}
+EOF
+    "$@"
 }
 
 # Replace the subprocess so signals reach QEMU or its timeout wrapper.
@@ -17,5 +24,5 @@ exec_qemu() {
     shift
     exec "$@" qemu-system-x86_64 -accel tcg -cpu max -m 256M -display none \
         -nic none -no-reboot -kernel "$kernel" -initrd "$archive" \
-        -append 'console=ttyS0' -monitor none -serial "$serial"
+        -append "console=ttyS0${rdinit:+ rdinit=$rdinit}" -monitor none -serial "$serial"
 }

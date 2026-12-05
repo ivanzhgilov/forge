@@ -14,10 +14,15 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y guile-3.0 make nasm binutils
+          sudo apt-get install --no-install-recommends -y guile-3.0 make nasm binutils gcc libc6-dev
 
-      - name: Build the dictionary profile and look up a key
+      - name: Create separate dictionary and hello profiles and run both programs
         run: |
-          profile=$(guile -L src -L . src/main.scm profile dictionary)
-          value=$(printf '%s\n' 'alpha entry' | "$profile/bin/dictionary")
+          parent="$RUNNER_TEMP/package profiles"
+          paths=$(guile -L src -L . src/main.scm profile dictionary hello --output "$parent")
+          test "$paths" = "$(printf '%s\n' "$parent/dictionary-1.0" "$parent/hello-1.0")"
+          value=$(printf '%s\n' 'alpha entry' | "$parent/dictionary-1.0/bin/dictionary")
           test "$value" = 'description of alpha entry'
+          test "$("$parent/hello-1.0/bin/hello")" = 'Hello from Forge!'
+          test ! -e "$parent/dictionary-1.0/bin/hello"
+          test ! -e "$parent/hello-1.0/bin/dictionary"

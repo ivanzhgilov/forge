@@ -12,17 +12,20 @@ _forge_complete() {
                     choices='-h --help'
                     [[ $cur == -* ]] || return 0
                 else
-                    choices='--project --package-directory --store --output --version'
+                    choices='--project --package-directory --store --output'
+                    if [[ ${COMP_WORDS[3]:-} == -* || $COMP_CWORD == 3 ]]; then
+                        choices+=' --version'
+                    fi
                 fi
                 ;;
             initramfs)
-                choices='--busybox --output'
+                choices='--busybox --output --profile'
                 (( COMP_CWORD == 2 )) && choices+=' -h --help'
                 ;;
             *) return 0 ;;
         esac
         case $prev in
-            --project|--package-directory|--store) compopt -o dirnames; return 0 ;;
+            --project|--package-directory|--store|--profile) compopt -o dirnames; return 0 ;;
             --busybox|--output) compopt -o default; return 0 ;;
             --version|-h|--help) return 0 ;;
         esac
