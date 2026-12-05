@@ -31,6 +31,7 @@ install: build
 		install -Dm644 "$(COMPILED_DIR)/$$module" "$(DESTDIR)$(PREFIX)/lib/forge/$$module"; \
 	done
 	install -Dm755 "$(FORGE_BIN)" "$(DESTDIR)$(PREFIX)/bin/forge"
+	install -Dm644 completions/forge "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/forge"
 
 $(FORGE_BIN): $(SRC_DIR)/main.c Makefile
 	@mkdir -p "$(@D)"

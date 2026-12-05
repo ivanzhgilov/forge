@@ -1,0 +1,32 @@
+# Bash completion for Forge.
+_forge_complete() {
+    local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} choices
+    COMPREPLY=()
+    if (( COMP_CWORD == 1 )); then
+        choices='build profile initramfs'
+        [[ $cur == -* ]] && choices='-h --help -V --version'
+    else
+        case ${COMP_WORDS[1]} in
+            build|profile)
+                if (( COMP_CWORD == 2 )); then
+                    choices='-h --help'
+                    [[ $cur == -* ]] || return 0
+                else
+                    choices='--project --package-directory --store --output --version'
+                fi
+                ;;
+            initramfs)
+                choices='--busybox --output'
+                (( COMP_CWORD == 2 )) && choices+=' -h --help'
+                ;;
+            *) return 0 ;;
+        esac
+        case $prev in
+            --project|--package-directory|--store) compopt -o dirnames; return 0 ;;
+            --busybox|--output) compopt -o default; return 0 ;;
+            --version|-h|--help) return 0 ;;
+        esac
+    fi
+    mapfile -t COMPREPLY < <(compgen -W "$choices" -- "$cur")
+}
+complete -F _forge_complete forge

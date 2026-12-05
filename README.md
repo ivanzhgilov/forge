@@ -20,6 +20,10 @@ make install PREFIX="$HOME/.local"
 Для подготовки пакета можно собрать дерево установки в отдельном каталоге,
 например `make install DESTDIR="$PWD/stage" PREFIX=/usr`.
 
+Для Bash устанавливается автодополнение подкоманд и параметров.
+При установке в `~/.local` дополнение можно сразу загрузить
+в текущую сессию командой `source ~/.local/share/bash-completion/completions/forge`.
+
 ## Сборка пакетов
 
 Для примера `hello` понадобятся Make, Guile, GNU Coreutils и компилятор C
