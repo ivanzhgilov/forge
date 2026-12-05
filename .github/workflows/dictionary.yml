@@ -1,0 +1,23 @@
+name: Dictionary
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  dictionary:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y guile-3.0 make nasm binutils
+
+      - name: Build the dictionary profile and look up a key
+        run: |
+          profile=$(guile -L src -L . src/main.scm profile dictionary)
+          value=$(printf '%s\n' 'alpha entry' | "$profile/bin/dictionary")
+          test "$value" = 'description of alpha entry'
