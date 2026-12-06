@@ -19,15 +19,15 @@ Forge собирает пакеты из локальных исходников
 
 ```mermaid
 flowchart TD
-    Recipes["Рецепты .scm"] --> Catalog["Каталог пакетов"]
-    Catalog --> Plan["План для каждого запрошенного пакета"]
-    Plan --> Lookup{"Результат шага есть в store?"}
-    Lookup -->|Да| Object["Проверенный объект"]
-    Lookup -->|Нет| Build["Сборка во временном каталоге"]
-    Build --> Publish["Публикация в store"]
+    Recipes["Рецепты<br/>.scm"] --> Catalog["Каталог<br/>пакетов"]
+    Catalog --> Plan["План для каждого<br/>запрошенного пакета"]
+    Plan --> Lookup{"Результат шага<br/>есть в store?"}
+    Lookup -->|Да| Object["Проверенный<br/>объект"]
+    Lookup -->|Нет| Build["Сборка во временном<br/>каталоге"]
+    Build --> Publish["Публикация<br/>в store"]
     Publish --> Object
-    Object -->|build| Outputs["Ссылки на объекты всех шагов"]
-    Object -->|profile| Profile["Ссылки на файлы для запуска"]
+    Object -->|build| Outputs["Ссылки на объекты<br/>всех шагов"]
+    Object -->|profile| Profile["Ссылки на файлы<br/>для запуска"]
 ```
 
 ### Рецепты и зависимости
@@ -83,18 +83,20 @@ Forge использует два значения SHA-256 для разных �
 объединяет их каталоги и создаёт символические ссылки на отдельные файлы.
 
 ```mermaid
-flowchart TD
-    subgraph P["profiles/greeting-1.0"]
+flowchart LR
+    subgraph P["Профиль: profiles/greeting-1.0"]
         Cmd["bin/greeting"]
-        Msg["share/greeting/message.txt"]
+        Msg["share/greeting/<br/>message.txt"]
     end
-    subgraph S["store/objects"]
-        Script["Объект greeting · bin/greeting"]
-        Data["Объект greeting-data · share/greeting/message.txt"]
+
+    subgraph S["Хранилище: store/objects"]
+        Script["Объект greeting<br/>bin/greeting"]
+        Data["Объект greeting-data<br/>share/greeting/<br/>message.txt"]
     end
+
     Cmd -->|ссылка| Script
     Msg -->|ссылка| Data
-    Script -.->|читает при запуске через профиль| Msg
+    Script -.->|читает файл| Msg
 ```
 
 [Скрипт greeting](../sources/greeting/greeting.sh) ищет сообщение по пути
