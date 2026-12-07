@@ -3,22 +3,27 @@
   #:use-module (srfi srfi-9)
   #:use-module (forge dependency types)
   #:use-module (forge version)
+  #:use-module (forge package rules)
   #:export (make-package
              package?
              package-name
              package-version
              package-source
              package-dependencies
-             package-build-commands))
+             package-build-commands
+             package-install
+             package-layout))
 
 (define-record-type <package>
-  (%make-package name version source dependencies build-commands)
+  (%make-package name version source dependencies build-commands install layout)
   package?
   (name package-name)
   (version package-version)
   (source package-source)
   (dependencies package-dependencies)
-  (build-commands package-build-commands))
+  (build-commands package-build-commands)
+  (install package-install)
+  (layout package-layout))
 
 (define (non-empty-string? value)
   (and (string? value)
@@ -31,7 +36,7 @@
        (every string? (cdr command))))
 
 (define* (make-package name version source dependencies
-                       #:key (build-commands '()))
+                       #:key (build-commands '()) (install '()) (layout '()))
   (unless (non-empty-string? name)
     (error "package name must be a non-empty string" name))
 
@@ -51,4 +56,6 @@
     (error "package build commands must be lists of program names and arguments"
            build-commands))
 
-  (%make-package name version source dependencies build-commands))
+  (installation-plan install)
+  (validate-layout name dependencies layout)
+  (%make-package name version source dependencies build-commands install layout))

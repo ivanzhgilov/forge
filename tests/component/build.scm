@@ -26,6 +26,30 @@
         (mkdir source)
         (call-with-output-file input
                                (lambda (port) (display "original" port)))
+        (let ((pkg (make-package "data" (string->version "1") "source" '()
+                                 #:install '((file "input.txt" "share/text")
+                                             (executable "input.txt" "demo")
+                                             (image "input.txt"))))
+              (dir (string-append root "/installed")))
+          (build-package pkg dir #:source-root root)
+          (test-equal "install data without a build command" "original"
+                      (call-with-input-file (string-append dir "/share/text") get-string-all))
+          (test-equal "set executable and image permissions" '(#o755 #o644)
+                      (map (lambda (name) (stat:perms (stat (string-append dir name))))
+                           '("/bin/demo" "/boot/input.txt"))))
+        (for-each
+          (lambda (command)
+            (test-error "reject symlink escapes and existing targets" #t
+                        (build-package
+                          (make-package "data" (string->version "1") "source" '()
+                                        #:build-commands (list (list "sh" "-ec" command))
+                                        #:install '((file "input.txt" "share/text")))
+                          failed-output #:source-root root))
+            (test-assert "no partial installation" (not (file-exists? failed-output))))
+          '("ln -s . \"$FORGE_OUT/share\""
+            "ln -sf /etc/passwd input.txt"
+            "mkdir \"$FORGE_OUT/share\" && touch \"$FORGE_OUT/share/text\""))
+
         (let ((package
                 (test-package
                   '(("sh" "-c" "printf '%s' \"$1\" > input.txt" "step" "new ; $value")
@@ -54,11 +78,11 @@
         (test-assert "do not publish partial output"
                      (not (file-exists? failed-output)))
         (test-equal "remove temporary directories after success and failure"
-                    '("." ".." "output with spaces" "source")
+                    '("." ".." "installed" "output with spaces" "source")
                     (sort (scandir root) string<?))
         (test-equal "preserve the caller's working directory"
                     working-directory (getcwd))
-        (test-error "reject packages without build commands"
+        (test-error "reject packages without build commands or installation rules"
                     #t
                     (build-package (test-package '()) failed-output
                                    #:source-root root)))

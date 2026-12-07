@@ -39,6 +39,12 @@
 
         (let ((key (build-key package #:source-root root))
               (tree (tree-hash source)))
+          (test-assert "installation changes the build key"
+                       (not (string=? key
+                                      (build-key (make-package "example" (string->version "1.0")
+                                                               "source" '() #:build-commands commands
+                                                               #:install '((file "script")))
+                                                 #:source-root root))))
           (test-equal "return a SHA-256 digest" 64 (string-length key))
           (test-equal "ignore source root paths and directory insertion order"
                       key
