@@ -19,15 +19,18 @@ Forge собирает пакеты из локальных исходников
 
 ```mermaid
 flowchart TD
-    Recipes["Рецепты<br/>.scm"] --> Catalog["Каталог<br/>пакетов"]
-    Catalog --> Plan["План для каждого<br/>запрошенного пакета"]
-    Plan --> Lookup{"Результат шага<br/>есть в store?"}
-    Lookup -->|Да| Object["Проверенный<br/>объект"]
-    Lookup -->|Нет| Build["Сборка во временном<br/>каталоге"]
-    Build --> Publish["Публикация<br/>в store"]
+    Recipes["Рецепты<br>.scm"] --> Catalog["Каталог пакетов"]
+    Catalog --> Plan["План сборки"]
+    Plan --> Lookup{"Результат<br>есть в store?"}
+
+    Lookup -->|Да| Object["Объект в store"]
+    Lookup -->|Нет| Build["Сборка<br>во временной папке"]
+
+    Build --> Publish["Публикация<br>в store"]
     Publish --> Object
-    Object -->|build| Outputs["Ссылки на объекты<br/>всех шагов"]
-    Object -->|profile| Profile["Ссылки на файлы<br/>для запуска"]
+
+    Object -->|forge build| Outputs["Результаты<br>всех шагов"]
+    Object -->|forge profile| Profile["Файлы профиля"]
 ```
 
 ### Рецепты и зависимости
@@ -83,20 +86,20 @@ Forge использует два значения SHA-256 для разных �
 объединяет их каталоги и создаёт символические ссылки на отдельные файлы.
 
 ```mermaid
-flowchart LR
-    subgraph P["Профиль: profiles/greeting-1.0"]
+flowchart TD
+    subgraph P["Профиль"]
         Cmd["bin/greeting"]
-        Msg["share/greeting/<br/>message.txt"]
+        Msg["message.txt"]
     end
 
-    subgraph S["Хранилище: store/objects"]
-        Script["Объект greeting<br/>bin/greeting"]
-        Data["Объект greeting-data<br/>share/greeting/<br/>message.txt"]
+    subgraph S["Store"]
+        Script["greeting"]
+        Data["greeting-data"]
     end
 
     Cmd -->|ссылка| Script
     Msg -->|ссылка| Data
-    Script -.->|читает файл| Msg
+    Script -.->|читает| Msg
 ```
 
 [Скрипт greeting](../sources/greeting/greeting.sh) ищет сообщение по пути
