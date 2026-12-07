@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 
-IFS= read -r message < "${0%/*}/../share/greeting/message.txt"
+IFS= read -r message < "${0%/*}/resources/message.txt"
 printf '%s\n' "$message"

@@ -1,5 +1,7 @@
 (define-module (forge build local)
   #:use-module (forge package)
+  #:use-module (forge package rules)
+  #:use-module (ice-9 match)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (build-package))
@@ -55,6 +57,25 @@
       (error "package build command failed" command
              (or (status:exit-val status) (status:term-sig status) status)))))
 
+(define (install-files rules work result)
+  (for-each
+    (match-lambda
+      ((source target mode)
+       (let ((input (checked-file work source))
+             (output (directory-child result target)))
+         (fold (lambda (part parent)
+                 (let ((path (directory-child parent part)))
+                   (unless (existing-path? path) (mkdir path))
+                   (unless (eq? 'directory (stat:type (lstat path)))
+                     (error "invalid installation directory" path))
+                   path))
+               result (drop-right (string-split target #\/) 1))
+         (when (existing-path? output)
+           (error "installation target already exists" target))
+         (run-command (list "install" "-T" "-m" mode "--" input output)
+                      "unable to install package file"))))
+    (installation-plan rules)))
+
 (define* (build-package package output-directory
                         #:key (source-root (getcwd))
                         (build-inputs '()) (runtime-inputs '()))
@@ -67,7 +88,8 @@
                (list? runtime-inputs) (every absolute-input-path? runtime-inputs))
     (error "expected lists of absolute build and runtime input paths"
            build-inputs runtime-inputs))
-  (when (null? (package-build-commands package))
+  (when (and (null? (package-build-commands package))
+             (null? (package-install package)))
     (error "package has no build commands" (package-name package)))
 
   (let* ((package-path (package-source package))
@@ -101,6 +123,7 @@
                     (package-build-commands package))
           (unless (eq? 'directory (stat:type (lstat result)))
             (error "build output must be a directory" result))
+          (install-files (package-install package) work result)
           (run-command (list "mv" "-nT" "--" result destination)
                        "unable to publish build output")
           (when (existing-path? result)

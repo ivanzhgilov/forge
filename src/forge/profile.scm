@@ -1,6 +1,7 @@
 (define-module (forge profile)
   #:use-module (forge dependency)
   #:use-module (forge package)
+  #:use-module (forge package rules)
   #:use-module (forge version)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
@@ -36,7 +37,49 @@
   (string-append (package-name package) "@"
                  (version->string (package-version package))))
 
-(define (add-output package output profile entries)
+(define (layout-source package spec plan outputs)
+  (match spec
+         (('output path) (checked-file (assq-ref outputs package) path))
+         (('dependency name path)
+          (let ((edge (find (lambda (edge)
+                              (and (eq? package (dependency-edge-source edge))
+                                   (eq? 'runtime (dependency-edge-kind edge))
+                                   (string=? name (package-name (dependency-edge-target edge)))))
+                            (build-plan-edges plan))))
+            (unless edge (error "missing runtime layout dependency" name))
+            (checked-file (assq-ref outputs (dependency-edge-target edge)) path)))))
+
+(define (write-launcher path name)
+  (call-with-output-file path
+                         (lambda (port)
+                           (display "#!/bin/sh\n" port)
+                           (format port "exec \"${0%/*}/../libexec/\"'~a'\"/${0##*/}\" \"$@\"\n"
+                                   (string-join (string-split name #\') "'\\''"))))
+  (chmod path #o755))
+
+(define (add-output package output profile entries plan outputs)
+  (define layout (package-layout package))
+  (define private (string-append "libexec/" (package-name package) "/"))
+
+  (define (add-entry relative type source create)
+    (match (hash-ref entries relative)
+           (#f
+            (create (string-append profile "/" relative))
+            (hash-set! entries relative (list type package source)))
+           ((previous-type previous-package previous-source)
+            (unless (or (and (eq? type 'directory) (eq? previous-type 'directory))
+                        (and source (equal? source previous-source)))
+              (error "profile path conflict" relative
+                     (package-label previous-package) (package-label package))))))
+
+  (define (add-private name source)
+    (let ((relative (string-append private name)))
+      (let loop ((parent (dirname relative)))
+        (unless (string=? parent ".")
+          (loop (dirname parent))
+          (add-entry parent 'directory #f mkdir)))
+      (add-entry relative 'symlink source (lambda (path) (symlink source path)))))
+
   (define (visit-directory source prefix)
     (let ((names (scandir source
                           (lambda (name) (not (member name '("." ".."))))
@@ -49,26 +92,27 @@
         names)))
 
   (define (visit source relative)
-    (let* ((type (stat:type (lstat source)))
-           (directory? (eq? type 'directory))
-           (destination (string-append profile "/" relative)))
-      (unless (memq type '(directory regular symlink))
-        (error "unsupported entry in package output" source type))
-      (match (hash-ref entries relative)
-             (#f
-              (if directory?
-                (mkdir destination)
-                (symlink source destination))
-              (hash-set! entries relative (list type package source)))
-             ((previous-type previous-package previous-source)
-              (unless (or (and directory? (eq? previous-type 'directory))
-                          (string=? source previous-source))
-                (error "profile path conflict" relative
-                       (package-label previous-package) (package-label package)))))
-      (when directory?
-        (visit-directory source (string-append relative "/")))))
+    (let* ((metadata (lstat source))
+           (type (stat:type metadata)))
+      (cond
+        ((eq? type 'directory)
+         (add-entry relative type #f mkdir)
+         (visit-directory source (string-append relative "/")))
+        ((and (pair? layout) (eq? type 'regular)
+              (string=? (dirname relative) "bin")
+              (not (zero? (logand #o111 (stat:perms metadata)))))
+         (add-private (basename relative) source)
+         (add-entry relative 'launcher #f
+                    (lambda (path) (write-launcher path (package-name package)))))
+        ((memq type '(regular symlink))
+         (add-entry relative type source (lambda (path) (symlink source path))))
+        (else (error "unsupported entry in package output" source type)))))
 
-  (visit-directory output ""))
+  (visit-directory output "")
+  (for-each
+    (match-lambda
+      ((target spec) (add-private target (layout-source package spec plan outputs))))
+    layout))
 
 (define (create-profile plan roots outputs destination)
   (unless (build-plan? plan)
@@ -108,7 +152,8 @@
         (lambda ()
           (mkdir profile)
           (for-each (lambda (output)
-                      (add-output (car output) (cdr output) profile entries))
+                      (add-output (car output) (cdr output) profile entries
+                                  plan selected-outputs))
                     selected-outputs)
           (unless (and (zero? (system* "mv" "-nT" "--" profile destination))
                        (not (existing-path? profile)))

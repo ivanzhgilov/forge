@@ -137,4 +137,32 @@
         ("reject an improper argument list" (("make" . "install")))
         ("reject a non-string argument" (("make" 1)))))
 
+    (test-equal "default to no installation rules" '() (package-install package))
+    (let ((rules '((executable "build/main" "app") (file "data") (image "a.gz"))))
+      (test-equal "keep installation declarations" rules
+                  (package-install (make-package "a" version "." '() #:install rules))))
+    (for-each
+      (lambda (rules)
+        (test-error "reject invalid installation rules" #t
+                    (make-package "a" version "." '() #:install rules)))
+      '(#f ((unknown "a")) ((file "../x")) ((file "/a"))
+        ((file "a" "b//c")) ((executable "a" "../b"))
+        ((file "a" "bin") (executable "b"))
+        ((file "a" "bin/b") (executable "b"))))
+
+    (let ((layout '(("resources/msg" (dependency "hello" "msg"))
+                    ("extra" (output "data")))))
+      (test-equal "keep layout declarations" layout
+                  (package-layout (make-package "app" version "." (list dependency)
+                                                #:layout layout)))
+      (test-error "reject ambiguous runtime references" #t
+                  (make-package "app" version "." (list dependency dependency) #:layout layout)))
+    (for-each
+      (lambda (layout)
+        (test-error "reject invalid runtime layouts" #t
+                    (make-package "app" version "." (list dependency) #:layout layout)))
+      '((("a" (dependency "missing" "x")))
+        (("a" (output "../x"))) (("/a" (output "x")))
+        (("a" (output "x")) ("a/b" (output "y")))))
+
     (test-end "package")))

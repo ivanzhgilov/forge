@@ -10,6 +10,5 @@
       (string->version "1.0")
       "./sources/hello"
       '()
-      #:build-commands
-      '(("cc" "-static" "-o" "hello" "hello.c")
-        ("sh" "-ec" "install -D -m 755 hello \"$FORGE_OUT/bin/hello\"")))))
+      #:build-commands '(("cc" "-static" "-o" "hello" "hello.c"))
+      #:install '((executable "hello")))))

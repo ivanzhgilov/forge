@@ -39,6 +39,7 @@
          (package
            (make-package (package-name recipe) (package-version recipe) source
                          (package-dependencies recipe)
+                         #:install (package-install recipe)
                          #:build-commands
                          (append (package-build-commands recipe)
                                  (list (list "sh" "-c" "printf x >> \"$1\""

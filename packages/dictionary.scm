@@ -10,6 +10,5 @@
       (string->version "1.0")
       "./sources/dictionary"
       '()
-      #:build-commands
-      '(("make" "-sB")
-        ("sh" "-ec" "install -Dm755 build/dictionary \"$FORGE_OUT/bin/dictionary\"")))))
+      #:build-commands '(("make" "-sB"))
+      #:install '((executable "build/dictionary")))))
