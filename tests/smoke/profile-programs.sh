@@ -10,6 +10,7 @@ greeting=$(hello)
 test "$greeting" = 'Hello from Forge!'
 value=$(printf '%s\n' 'alpha entry' | dictionary)
 test "$value" = 'description of alpha entry'
+test -r /profile/libexec/greeting/resources/message.txt
 message=$(greeting)
 test "$message" = 'Hello from a runtime dependency!'
 echo 'Forge profile programs passed'

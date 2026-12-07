@@ -13,12 +13,12 @@
       (list (make-dependency "greeting-data"
                              (version-exactly (string->version "1.0"))
                              'runtime))
-      #:build-commands
-      '(("sh" "-ec" "install -Dm755 greeting.sh \"$FORGE_OUT/bin/greeting\"")))
+      #:install '((executable "greeting.sh" "greeting"))
+      #:layout '(("resources/message.txt"
+                  (dependency "greeting-data" "share/greeting/message.txt"))))
     (make-package
       "greeting-data"
       (string->version "1.0")
       "./sources/greeting-data"
       '()
-      #:build-commands
-      '(("sh" "-ec" "install -Dm644 message.txt \"$FORGE_OUT/share/greeting/message.txt\"")))))
+      #:install '((file "message.txt" "share/greeting/message.txt")))))
