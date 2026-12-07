@@ -58,7 +58,7 @@ profile=$(forge profile greeting) &&
     "$profile/bin/greeting"
 ```
 
-Скрипт прочитает `share/greeting/message.txt` из профиля и выведет
+Скрипт прочитает `libexec/greeting/resources/message.txt` из профиля и выведет
 `Hello from a runtime dependency!`.
 
 ## Общие параметры build и profile

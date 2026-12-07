@@ -161,7 +161,7 @@ greeting
 В `/profile/bin` находятся все три программы. `/init` добавляет этот
 каталог и `/usr/bin` с командами BusyBox в `PATH`. `hello` выводит
 `Hello from Forge!`, а `dictionary` — `description of alpha entry`.
-Команда `greeting` читает `/profile/share/greeting/message.txt` из своей
+Команда `greeting` читает `/profile/libexec/greeting/resources/message.txt` из своей
 runtime-зависимости `greeting-data` и выводит
 `Hello from a runtime dependency!`.
 
