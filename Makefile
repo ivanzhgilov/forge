@@ -20,8 +20,7 @@ TEST_LOG ?= logs/test.log
 
 INITRAMFS_KERNEL ?=
 INITRAMFS_BUSYBOX ?=
-# One profile path per line, as printed by forge profile.
-INITRAMFS_PROFILES ?=
+INITRAMFS_PACKAGE ?= initramfs
 INITRAMFS_QEMU_TIMEOUT ?= 60
 
 .PHONY: build install run run-qemu help version test test-initramfs-qemu clean clean-all clean-guile-cache
@@ -59,7 +58,7 @@ test:
 
 run-qemu test-initramfs-qemu: export INITRAMFS_KERNEL := $(INITRAMFS_KERNEL)
 run-qemu test-initramfs-qemu: export INITRAMFS_BUSYBOX := $(INITRAMFS_BUSYBOX)
-run-qemu test-initramfs-qemu: export INITRAMFS_PROFILES := $(value INITRAMFS_PROFILES)
+run-qemu test-initramfs-qemu: export INITRAMFS_PACKAGE := $(INITRAMFS_PACKAGE)
 run-qemu:
 	sh scripts/run-qemu.sh $(GUILE) $(GUILE_FLAGS) $(MAIN)
 

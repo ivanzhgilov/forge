@@ -73,5 +73,4 @@ jobs:
           export INITRAMFS_KERNEL="$RUNNER_TEMP/vmlinuz"
           export INITRAMFS_BUSYBOX="$(command -v busybox)"
           make test-initramfs-qemu
-          profiles=$(guile -L src -L . src/main.scm profile hello dictionary greeting --output "$RUNNER_TEMP/guest profiles")
-          INITRAMFS_PROFILES="$profiles" INITRAMFS_TEST_DICTIONARY=1 make test-initramfs-qemu
+          make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo
