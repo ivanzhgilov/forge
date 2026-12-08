@@ -46,6 +46,26 @@ jobs:
             exit 1
           fi
 
+      - name: Check packaged initramfs images
+        run: |
+          for package in initramfs initramfs-demo; do
+            output=$(guile -L src -L . src/main.scm build "$package")
+            root="$RUNNER_TEMP/$package"
+            mkdir "$root"
+            gzip -dc "$output/boot/initramfs.cpio.gz" | (cd "$root" && cpio -id --quiet)
+            test -x "$root/init"
+            test "$(readlink "$root/bin/sh")" = busybox
+            cmp "$(command -v busybox)" "$root/bin/busybox"
+            if [ "$package" = initramfs ]; then
+              test ! -e "$root/profile"
+            else
+              test -z "$(find "$root/profile" -type l -print -quit)"
+              test "$("$root/profile/bin/hello")" = 'Hello from Forge!'
+              test "$(echo 'alpha entry' | "$root/profile/bin/dictionary")" = 'description of alpha entry'
+              test "$("$root/profile/bin/greeting")" = 'Hello from a runtime dependency!'
+            fi
+          done
+
       - name: Boot initramfs in QEMU
         run: |
           kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' | sort -V | tail -n 1)

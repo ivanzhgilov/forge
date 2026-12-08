@@ -1,0 +1,5 @@
+#!/bin/sh
+export PATH=/profile/bin:/bin:/usr/bin
+/bin/busybox --install -s /usr/bin || exit 1
+printf '%s\n' 'Forge initramfs ready'
+exec /bin/sh -i
