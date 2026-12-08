@@ -9,6 +9,7 @@
              package-name
              package-version
              package-source
+             package-source-file-name
              package-dependencies
              package-build-commands
              package-install
@@ -25,6 +26,7 @@
 (define package-name types:package-name)
 (define package-version types:package-version)
 (define package-source types:package-source)
+(define package-source-file-name types:package-source-file-name)
 (define package-dependencies types:package-dependencies)
 (define package-build-commands types:package-build-commands)
 (define package-install types:package-install)

@@ -1,21 +1,17 @@
 prepare_initramfs() {
     rdinit=
     kernel=$(sh scripts/support/find-kernel.sh)
-    busybox=$(sh scripts/support/find-busybox.sh)
-    for command in qemu-system-x86_64 cpio gzip readelf; do
-        if ! command -v "$command" >/dev/null 2>&1; then
-            printf 'Missing required command: %s\n' "$command" >&2
-            return 2
-        fi
-    done
-    archive=$work/initramfs.cpio.gz
-    set -- "$@" initramfs --busybox "$busybox" --output "$archive"
-    while IFS= read -r profile; do
-        [ -z "$profile" ] || set -- "$@" --profile "$profile"
-    done <<EOF
-${INITRAMFS_PROFILES:-}
-EOF
-    "$@"
+    if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
+        printf '%s\n' 'Missing required command: qemu-system-x86_64' >&2
+        return 2
+    fi
+    package=${INITRAMFS_PACKAGE:-initramfs}
+    output=$("$@" build "$package")
+    archive=$output/boot/initramfs.cpio.gz
+    if [ ! -f "$archive" ] || [ ! -r "$archive" ]; then
+        printf 'Missing initramfs archive: %s\n' "$archive" >&2
+        return 1
+    fi
 }
 
 # Replace the subprocess so signals reach QEMU or its timeout wrapper.

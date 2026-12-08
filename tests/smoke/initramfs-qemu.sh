@@ -34,12 +34,14 @@ trap 'exit 143' TERM
 prepare_initramfs "$@"
 log=$work/qemu.log
 expected='Forge initramfs ready'
-if [ "${INITRAMFS_TEST_DICTIONARY:-0}" = 1 ]; then
+if [ "$package" = initramfs-demo ]; then
     expected='Forge profile programs passed'
     rdinit=/forge-profile-test
     cp tests/smoke/profile-programs.sh "$work/forge-profile-test"
     chmod 755 "$work/forge-profile-test"
     (cd "$work" && printf '%s\n' forge-profile-test | cpio -o -H newc --owner=0:0 --quiet > test.cpio)
+    cat "$archive" > "$work/initramfs.cpio.gz"
+    archive=$work/initramfs.cpio.gz
     gzip -nc "$work/test.cpio" >> "$archive"
 fi
 

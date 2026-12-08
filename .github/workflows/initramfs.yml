@@ -26,6 +26,46 @@ jobs:
             guile-3.0 make cpio gzip binutils busybox-static nasm gcc libc6-dev \
             linux-image-virtual qemu-system-x86 seabios
 
+      - name: Check packaged BusyBox
+        run: |
+          build() { guile -L src -L . src/main.scm build busybox; }
+          first=$(build)
+          cmp "$(command -v busybox)" "$first/bin/busybox"
+          "$first/bin/busybox" sh -c 'exit 0'
+
+          export INITRAMFS_BUSYBOX="$RUNNER_TEMP/custom busybox"
+          cp "$(command -v busybox)" "$INITRAMFS_BUSYBOX"
+          test "$(build)" = "$first"
+          printf x >> "$INITRAMFS_BUSYBOX"
+          second=$(build)
+          test "$second" != "$first"
+          cmp "$INITRAMFS_BUSYBOX" "$second/bin/busybox"
+
+          if INITRAMFS_BUSYBOX=/bin/sh build; then
+            echo "Unexpectedly accepted a dynamic executable" >&2
+            exit 1
+          fi
+
+      - name: Check packaged initramfs images
+        run: |
+          for package in initramfs initramfs-demo; do
+            output=$(guile -L src -L . src/main.scm build "$package")
+            root="$RUNNER_TEMP/$package"
+            mkdir "$root"
+            gzip -dc "$output/boot/initramfs.cpio.gz" | (cd "$root" && cpio -id --quiet)
+            test -x "$root/init"
+            test "$(readlink "$root/bin/sh")" = busybox
+            cmp "$(command -v busybox)" "$root/bin/busybox"
+            if [ "$package" = initramfs ]; then
+              test ! -e "$root/profile"
+            else
+              test -z "$(find "$root/profile" -type l -print -quit)"
+              test "$("$root/profile/bin/hello")" = 'Hello from Forge!'
+              test "$(echo 'alpha entry' | "$root/profile/bin/dictionary")" = 'description of alpha entry'
+              test "$("$root/profile/bin/greeting")" = 'Hello from a runtime dependency!'
+            fi
+          done
+
       - name: Boot initramfs in QEMU
         run: |
           kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' | sort -V | tail -n 1)
@@ -33,5 +73,4 @@ jobs:
           export INITRAMFS_KERNEL="$RUNNER_TEMP/vmlinuz"
           export INITRAMFS_BUSYBOX="$(command -v busybox)"
           make test-initramfs-qemu
-          profiles=$(guile -L src -L . src/main.scm profile hello dictionary greeting --output "$RUNNER_TEMP/guest profiles")
-          INITRAMFS_PROFILES="$profiles" INITRAMFS_TEST_DICTIONARY=1 make test-initramfs-qemu
+          make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo

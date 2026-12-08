@@ -4,7 +4,6 @@
 | --- | --- | --- |
 | `forge build` | Нужны файлы, которые собрал сам пакет | Путь к объекту пакета в хранилище |
 | `forge profile` | Для запуска нужны также файлы зависимостей времени выполнения | Путь к профилю |
-| `forge initramfs` | Нужно загрузить Linux с BusyBox и выбранными профилями | Путь к архиву |
 
 Примеры рассчитаны на [установленный Forge](../README.md#установка-cli)
 и запуск из корня репозитория. Для запуска из исходников замените, например,
@@ -17,7 +16,6 @@ forge --help
 forge --version
 forge build --help
 forge profile --help
-forge initramfs --help
 ```
 
 Без аргументов Forge выводит общую справку. Короткие формы параметров —
@@ -43,6 +41,13 @@ output=$(forge build hello --version 1.0) &&
 пакета `greeting` можно выполнить `forge build greeting`. Его файл данных
 хранится в отдельном объекте `greeting-data`. Чтобы запустить скрипт
 вместе с данными, создайте профиль.
+
+Для [сборки initramfs](../README.md#сборка-initramfs) выберите пакет
+`initramfs` или `initramfs-demo`. Путь к архиву можно получить так.
+
+```sh
+output=$(forge build initramfs) && printf '%s\n' "$output/boot/initramfs.cpio.gz"
+```
 
 ## forge profile
 
@@ -105,36 +110,6 @@ forge profile hello greeting --output ./profiles/examples
 Для `forge build hello greeting` порядок такой же, но строки содержат пути
 к объектам в хранилище. Чтобы выбрать конкретные версии нескольких пакетов,
 вызовите команду отдельно для каждого имени с нужным `--version`.
-
-## forge initramfs
-
-```text
-forge initramfs --busybox PATH --output PATH [--profile DIR ...]
-```
-
-| Параметр | Назначение |
-| --- | --- |
-| `--busybox PATH` | Обязательный путь к статически скомпонованному BusyBox для x86-64 |
-| `--output PATH` | Обязательный путь к новому архиву cpio, сжатому gzip |
-| `--profile DIR` | Путь к готовому профилю. Повторите параметр для каждого профиля |
-
-Без `--profile` Forge создаёт минимальный образ с BusyBox. Чтобы включить
-две программы, передайте пути к их профилям отдельными аргументами.
-Замените `/path/to/busybox` на путь к своему исполняемому файлу.
-
-```sh
-hello=$(forge profile hello) &&
-greeting=$(forge profile greeting) &&
-forge initramfs --busybox /path/to/busybox \
-    --profile "$hello" \
-    --profile "$greeting" \
-    --output initramfs.cpio.gz
-```
-
-Forge копирует файлы обоих профилей в общий каталог `/profile` внутри
-образа. После [загрузки в QEMU](../README.md#загрузка-нескольких-профилей)
-команды `hello` и `greeting` доступны через `PATH`. Если архив уже существует,
-выберите новое имя для `--output`.
 
 ## Коды завершения
 

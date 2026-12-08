@@ -1,6 +1,5 @@
 (define-module (forge cli)
   #:use-module (forge cli build)
-  #:use-module (forge cli initramfs)
   #:use-module (forge cli profile)
   #:export (main))
 
@@ -9,7 +8,6 @@
   (newline)
   (display "Commands:\n")
   (display "  build            Build a package from local sources\n")
-  (display "  initramfs        Build a minimal BusyBox initramfs\n")
   (display "  profile          Create a runtime profile for a package\n")
   (newline)
   (display "Options:\n")
@@ -33,9 +31,6 @@
 
       ((string=? (car args) "build")
        (run-build (cdr args)))
-
-      ((string=? (car args) "initramfs")
-       (run-initramfs (cdr args)))
 
       ((string=? (car args) "profile")
        (run-profile (cdr args)))

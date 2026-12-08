@@ -1,6 +1,7 @@
 (define-module (forge package types)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module ((srfi srfi-13) #:select (string-index))
   #:use-module (forge dependency types)
   #:use-module (forge version)
   #:use-module (forge package rules)
@@ -9,17 +10,19 @@
              package-name
              package-version
              package-source
+             package-source-file-name
              package-dependencies
              package-build-commands
              package-install
              package-layout))
 
 (define-record-type <package>
-  (%make-package name version source dependencies build-commands install layout)
+  (%make-package name version source source-file-name dependencies build-commands install layout)
   package?
   (name package-name)
   (version package-version)
   (source package-source)
+  (source-file-name package-source-file-name)
   (dependencies package-dependencies)
   (build-commands package-build-commands)
   (install package-install)
@@ -36,7 +39,7 @@
        (every string? (cdr command))))
 
 (define* (make-package name version source dependencies
-                       #:key (build-commands '()) (install '()) (layout '()))
+                       #:key source-file-name (build-commands '()) (install '()) (layout '()))
   (unless (non-empty-string? name)
     (error "package name must be a non-empty string" name))
 
@@ -45,6 +48,13 @@
 
   (unless (non-empty-string? source)
     (error "package source must be a non-empty string" source))
+
+  (when source-file-name
+    (unless (and (non-empty-string? source-file-name)
+                 (not (member source-file-name '("." "..")))
+                 (not (string-index source-file-name #\/))
+                 (not (string-index source-file-name (integer->char 0))))
+      (error "expected a single source file name" source-file-name)))
 
   (unless (and (list? dependencies)
                (every dependency? dependencies))
@@ -58,4 +68,4 @@
 
   (installation-plan install)
   (validate-layout name dependencies layout)
-  (%make-package name version source dependencies build-commands install layout))
+  (%make-package name version source source-file-name dependencies build-commands install layout))
