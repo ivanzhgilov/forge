@@ -26,6 +26,26 @@ jobs:
             guile-3.0 make cpio gzip binutils busybox-static nasm gcc libc6-dev \
             linux-image-virtual qemu-system-x86 seabios
 
+      - name: Check packaged BusyBox
+        run: |
+          build() { guile -L src -L . src/main.scm build busybox; }
+          first=$(build)
+          cmp "$(command -v busybox)" "$first/bin/busybox"
+          "$first/bin/busybox" sh -c 'exit 0'
+
+          export INITRAMFS_BUSYBOX="$RUNNER_TEMP/custom busybox"
+          cp "$(command -v busybox)" "$INITRAMFS_BUSYBOX"
+          test "$(build)" = "$first"
+          printf x >> "$INITRAMFS_BUSYBOX"
+          second=$(build)
+          test "$second" != "$first"
+          cmp "$INITRAMFS_BUSYBOX" "$second/bin/busybox"
+
+          if INITRAMFS_BUSYBOX=/bin/sh build; then
+            echo "Unexpectedly accepted a dynamic executable" >&2
+            exit 1
+          fi
+
       - name: Boot initramfs in QEMU
         run: |
           kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' | sort -V | tail -n 1)

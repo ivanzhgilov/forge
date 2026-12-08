@@ -83,6 +83,15 @@
 (define (profile-input-hash entries)
   (datum-hash (list 'forge-profile-input-v1 entries)))
 
+(define (source-hash package path)
+  (let ((name (package-source-file-name package)))
+    (if name
+      (let ((info (stat path)))
+        (unless (eq? 'regular (stat:type info))
+          (error "package source must be a regular file" path))
+        (datum-hash (list 'forge-file-v1 name (stat:perms info) (file-hash path))))
+      (tree-hash path))))
+
 (define* (build-key package #:key (source-root (getcwd))
                     (build-inputs '()) (runtime-inputs '()))
   (unless (package? package)
@@ -93,13 +102,13 @@
            build-inputs runtime-inputs))
 
   (let* ((source (package-source package))
-         (directory (if (string-prefix? "/" source)
-                      source
-                      (string-append source-root "/" source))))
+         (path (if (string-prefix? "/" source)
+                 source
+                 (string-append source-root "/" source))))
     (datum-hash (list 'forge-build-v1
                       (package-name package)
                       (version->string (package-version package))
-                      (tree-hash directory)
+                      (source-hash package path)
                       (if (null? (package-install package))
                         (package-build-commands package)
                         (list 'install-v1 (package-build-commands package)

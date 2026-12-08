@@ -93,14 +93,17 @@
     (error "package has no build commands" (package-name package)))
 
   (let* ((package-path (package-source package))
+         (file-name (package-source-file-name package))
          (source (canonicalize-path
                    (if (string-prefix? "/" package-path)
                      package-path
                      (directory-child source-root package-path))))
          (parent (canonicalize-path (dirname output-directory)))
          (destination (directory-child parent (basename output-directory))))
-    (unless (eq? 'directory (stat:type (stat source)))
-      (error "package source must be a directory" source))
+    (unless (eq? (if file-name 'regular 'directory) (stat:type (stat source)))
+      (error (if file-name "package source must be a regular file"
+               "package source must be a directory")
+             source))
     (when (or (string=? parent source)
               (string-prefix? (directory-child source "") parent))
       (error "build output must be outside the package source directory"
@@ -116,8 +119,13 @@
       (dynamic-wind
         (lambda () #t)
         (lambda ()
-          (run-command (list "cp" "-a" "--" source work)
-                       "unable to copy package source")
+          (if file-name
+            (begin
+              (mkdir work)
+              (run-command (list "cp" "-pT" "--" source (directory-child work file-name))
+                           "unable to copy package source file"))
+            (run-command (list "cp" "-a" "--" source work)
+                         "unable to copy package source"))
           (mkdir result)
           (for-each (lambda (command) (run-build-command command work result environment))
                     (package-build-commands package))
