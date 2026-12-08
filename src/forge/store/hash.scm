@@ -7,7 +7,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
-  #:export (build-key tree-hash sha256-digest?))
+  #:export (build-key tree-hash sha256-digest? profile-input-hash))
 
 (define (sha256-digest? value)
   (and (string? value)
@@ -79,6 +79,9 @@
     (error "expected a directory to hash" directory))
   (datum-hash (list 'forge-tree-v1
                     (tree-entry (canonicalize-path directory) "."))))
+
+(define (profile-input-hash entries)
+  (datum-hash (list 'forge-profile-input-v1 entries)))
 
 (define* (build-key package #:key (source-root (getcwd))
                     (build-inputs '()) (runtime-inputs '()))
