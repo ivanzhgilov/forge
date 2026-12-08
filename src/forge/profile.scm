@@ -7,7 +7,7 @@
   #:use-module (ice-9 match)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
-  #:export (create-profile))
+  #:export (create-profile runtime-packages))
 
 (define (runtime-packages plan roots)
   (let ((visited (make-hash-table))

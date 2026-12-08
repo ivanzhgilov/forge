@@ -5,16 +5,18 @@
              dependency?
              dependency-name
              dependency-constraint
-             dependency-kind))
+             dependency-kind
+             dependency-representation))
 
 (define-record-type <dependency>
-  (%make-dependency name constraint kind)
+  (%make-dependency name constraint kind representation)
   dependency?
   (name dependency-name)
   (constraint dependency-constraint)
-  (kind dependency-kind))
+  (kind dependency-kind)
+  (representation dependency-representation))
 
-(define (make-dependency name constraint kind)
+(define* (make-dependency name constraint kind #:key (as 'output))
   (unless (and (string? name)
                (> (string-length name) 0))
     (error "dependency name must be a non-empty string" name))
@@ -25,4 +27,7 @@
   (unless (memq kind '(build runtime))
     (error "invalid dependency kind" kind))
 
-  (%make-dependency name constraint kind))
+  (unless (memq as '(output profile))
+    (error "invalid dependency representation" as))
+
+  (%make-dependency name constraint kind as))
