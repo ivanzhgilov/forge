@@ -5,11 +5,6 @@
 /store/
 /profiles/
 
-# Generated initramfs
-/initramfs*
-*.cpio
-*.cpio.gz
-
 # Logs
 /logs/
 *.log

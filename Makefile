@@ -67,8 +67,7 @@ test-initramfs-qemu:
 	sh tests/smoke/initramfs-qemu.sh $(GUILE) $(GUILE_FLAGS) $(MAIN)
 
 clean:
-	rm -rf -- build logs .forge-initramfs-??????
-	rm -f -- *.cpio *.cpio.gz
+	rm -rf -- build logs
 
 clean-all: clean
 	rm -rf -- profiles store
