@@ -65,6 +65,13 @@ output=$(make -s run ARGS='build hello') &&
 отклоняет дубликат. При запуске без `--version` Forge выбирает новейшую
 версию запрошенного пакета.
 
+### Один файл в качестве исходника
+
+Параметр `#:source-file-name` задаёт имя, под которым Forge копирует
+один файл в рабочий каталог. Например, [рецепт BusyBox](../packages/busybox.scm)
+передаёт путь к бинарнику вместо каталога исходников и указывает
+`#:source-file-name "busybox"`. В сборку попадает только выбранный файл.
+
 ## Команды сборки
 
 Forge копирует исходники во временный рабочий каталог. Каждая команда —
@@ -240,3 +247,31 @@ profile=$(make -s run ARGS='profile greeting') &&
 Ожидаемый вывод — `Hello from a runtime dependency!`. Если файл сообщения
 отсутствует, проверьте тип зависимости и путь, по которому рецепт
 `greeting-data` устанавливает файл в `$FORGE_OUT`.
+
+## Состав initramfs
+
+Чтобы собрать образ только с BusyBox и `greeting`, добавьте третий пакет
+в список `packages` в [рецепте initramfs](../packages/initramfs.scm).
+Итоговое определение списка будет выглядеть так.
+
+```scheme
+(define packages
+  (list (initramfs-package "initramfs" '())
+        (initramfs-package "initramfs-demo" '("hello" "dictionary" "greeting"))
+        (initramfs-package "initramfs-greeting" '("greeting"))))
+```
+
+Функция `initramfs-package` добавляет BusyBox автоматически. Для каждой
+программы из списка она создаёт зависимость типа `build` с `#:as 'profile`.
+Поэтому профиль `greeting` уже содержит файл из `greeting-data`.
+Отдельно перечислять эту зависимость в рецепте образа не нужно.
+
+```sh
+forge build initramfs-greeting
+make run-qemu INITRAMFS_PACKAGE=initramfs-greeting
+```
+
+В гостевой оболочке выполните `greeting`. Ожидаемый вывод —
+`Hello from a runtime dependency!`. При добавлении собственных программ
+учтите, что для динамических бинарников в образе должны быть доступны
+загрузчик и нужные библиотеки.

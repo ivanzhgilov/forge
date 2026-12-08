@@ -94,62 +94,62 @@ make run ARGS='profile hello --version 1.0'
 
 ## Сборка initramfs
 
-Для сборки нужны Make, Guile, GNU Coreutils, GNU cpio, gzip, GNU binutils и
-статический BusyBox x86_64. Выполните из корня проекта следующую команду.
+В [рецепте initramfs](packages/initramfs.scm) определены два пакета.
+
+| Пакет | Содержимое образа |
+| --- | --- |
+| `initramfs` | Статический BusyBox, оболочка и сценарий `/init` |
+| `initramfs-demo` | Минимальная система и программы `hello`, `dictionary`, `greeting` с их runtime-зависимостями |
+
+Для сборки нужны Guile, GNU Coreutils, GNU Findutils, GNU cpio, gzip,
+GNU Binutils и статический BusyBox для x86-64. Для демонстрационного
+образа также нужны Make, NASM, компилятор C и статическая libc.
+
+Из корня репозитория выполните одну из команд.
 
 ```sh
-make run ARGS='initramfs --busybox /path/to/busybox --output initramfs.cpio.gz'
+forge build initramfs
+forge build initramfs-demo
 ```
 
-Укажите путь к своему бинарнику BusyBox. Forge сохраняет архив по пути
-`--output` и выводит его абсолютный путь. Для повторной сборки укажите
-новый путь или удалите предыдущий архив.
+Команда печатает путь к объекту пакета в хранилище. Внутри него архив
+лежит в `boot/initramfs.cpio.gz`. Посмотреть состав образа без установки CLI
+можно прямо из исходников.
 
-Передайте `--profile DIR` для каждого профиля, который нужно включить в
-образ. Forge объединяет каталоги профилей под `/profile` и копирует файлы
-по ссылкам из хранилища, сохраняя права доступа. Если два профиля
-предоставляют по одному пути один и тот же исходный файл, он копируется
-один раз. Разные исходные файлы по одному пути приводят к ошибке сборки
-образа.
+```sh
+output=$(make -s run ARGS='build initramfs-demo') &&
+    gzip -dc "$output/boot/initramfs.cpio.gz" | cpio -it
+```
+
+[Рецепт BusyBox](packages/busybox.scm) ищет программу в `PATH`, затем
+проверяет `/usr/bin/busybox`. Чтобы выбрать другой бинарник, задайте
+`export INITRAMFS_BUSYBOX=/path/to/busybox` перед сборкой.
+
+Список программ задаётся [в рецепте образа](docs/packages.md#состав-initramfs).
+Forge создаёт временные профили зависимостей автоматически.
 
 ## Проверка загрузки initramfs в QEMU
 
-Для ручного запуска выполните:
+Установите `qemu-system-x86_64` и укажите доступный для чтения образ ядра
+Linux x86-64 с поддержкой gzip initramfs и последовательной консоли.
+В Arch Linux скрипт может найти ядро из пакета `linux` через `pacman`.
 
 ```sh
-make run-qemu INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/path/to/busybox
+export INITRAMFS_KERNEL=/path/to/bzImage
+make run-qemu
 ```
 
-Forge соберёт временный initramfs и загрузит его в QEMU. После сообщения
-`Forge initramfs ready` можно вводить команды BusyBox, например
-`/bin/busybox ls /`. Чтобы закрыть QEMU, нажмите `Ctrl+A`, затем `x`.
+По умолчанию загружается минимальный образ. После сообщения
+`Forge initramfs ready` можно выполнить `ls /`. Чтобы закрыть QEMU,
+нажмите `Ctrl+A`, затем `x`.
 
-Для проверки дополнительно нужны `qemu-system-x86_64` и загрузочный образ
-ядра Linux x86_64 с поддержкой gzip initramfs и последовательной консоли.
+Для запуска демонстрационного образа выберите пакет через `INITRAMFS_PACKAGE`.
 
 ```sh
-make test-initramfs-qemu INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/path/to/busybox
+make run-qemu INITRAMFS_PACKAGE=initramfs-demo
 ```
 
-Тест собирает архив во временном каталоге и завершает QEMU после сообщения
-`Forge initramfs ready`. Если загрузка не дошла до `/init`, тест выводит
-лог QEMU и завершается с ошибкой. Лимит загрузки по умолчанию составляет
-60 секунд. Его можно изменить через `INITRAMFS_QEMU_TIMEOUT`.
-
-### Загрузка нескольких профилей
-
-Для этого примера дополнительно нужен NASM. Из корня проекта соберите
-пакеты, создайте профили и передайте их в QEMU через `INITRAMFS_PROFILES`.
-Переменная принимает один путь к профилю на строку.
-
-```sh
-make -s run ARGS='build hello dictionary greeting --output build/demo' &&
-profiles=$(make -s run ARGS='profile hello dictionary greeting --output profiles/demo') &&
-INITRAMFS_PROFILES="$profiles" make run-qemu \
-  INITRAMFS_KERNEL=/path/to/bzImage INITRAMFS_BUSYBOX=/path/to/busybox
-```
-
-После сообщения `Forge initramfs ready` выполните в гостевой консоли:
+В гостевой оболочке выполните следующие команды.
 
 ```sh
 ls /profile/bin
@@ -165,11 +165,22 @@ greeting
 runtime-зависимости `greeting-data` и выводит
 `Hello from a runtime dependency!`.
 
+### Автоматическая проверка
+
+```sh
+make test-initramfs-qemu
+make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo
+```
+
+Первый тест ждёт сообщения от `/init`. Второй запускает три программы
+в гостевой системе и проверяет их вывод. Для этого тест добавляет сценарий
+во временную копию архива. Объект в хранилище остаётся без изменений.
+Лимит ожидания по умолчанию составляет 60 секунд. Его можно изменить
+через `INITRAMFS_QEMU_TIMEOUT`.
+
 ## Очистка
 
-`make clean` удаляет `build/`, `logs/`, архивы `*.cpio` и `*.cpio.gz` в корне
-проекта и оставшиеся там временные каталоги упаковки initramfs. Хранилище
-и профили сохраняются для следующих запусков.
+`make clean` удаляет `build/` и `logs/`. Собранные образы остаются в хранилище.
 
 Цель `clean-all` сначала выполняет `clean`,
 затем удаляет `profiles/` и `store/` в корне проекта.

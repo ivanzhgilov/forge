@@ -111,6 +111,7 @@ make test TEST_LOG=logs/local.log
 
 ```sh
 make test-initramfs-qemu
+make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo
 make run-qemu
 ```
 
@@ -118,7 +119,7 @@ make run-qemu
 
 | Цель | Что удаляет |
 | --- | --- |
-| `make clean` | Каталоги `build/` и `logs/`, архивы `*.cpio` и `*.cpio.gz` и временные каталоги упаковки initramfs в корне проекта |
+| `make clean` | Каталоги `build/` и `logs/` |
 | `make clean-all` | Всё, что удаляет `clean`, а также `profiles/` и `store/` |
 | `make clean-guile-cache` | Кеш автокомпиляции Guile для текущего пути к репозиторию |
 
