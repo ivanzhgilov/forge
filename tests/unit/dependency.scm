@@ -35,6 +35,27 @@
              'build
              (dependency-kind build-dependency))
 
+    (test-equal "existing declarations default to package outputs"
+                '(output output)
+                (map dependency-representation (list build-dependency runtime-dependency)))
+
+    (test-eq "accept an explicit output"
+             'output
+             (dependency-representation
+               (make-dependency "gcc" (any-version) 'build #:as 'output)))
+
+    (test-eq "accept a runtime profile"
+             'profile
+             (dependency-representation
+               (make-dependency "hello" (any-version) 'runtime #:as 'profile)))
+
+    (test-error "reject an unknown representation" #t
+                (make-dependency "hello" (any-version) 'build #:as 'archive))
+    (test-error "reject a string representation" #t
+                (make-dependency "hello" (any-version) 'runtime #:as "profile"))
+    (test-error "profile is not a dependency kind" #t
+                (make-dependency "hello" (any-version) 'profile))
+
     (test-assert "version satisfies dependency constraint"
                  (version-satisfies?
                    (string->version "1.5.0")

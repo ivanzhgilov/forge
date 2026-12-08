@@ -44,6 +44,21 @@
                 '()
                 (build-plan-edges plan)))
 
+  (let* ((tool (test-package "tool" "1.0"))
+         (root (test-package "app" "1.0"
+                             (make-dependency "tool" (any-version) 'build #:as 'profile)
+                             (runtime-dependency "tool")))
+         (plan (resolve root tool))
+         (edges (build-plan-edges plan)))
+    (test-equal "different representations share one build step"
+                (list tool root) (build-plan-packages plan))
+    (test-equal "preserve each input representation and kind in declaration order"
+                '((build profile) (runtime output))
+                (map (lambda (edge)
+                       (list (dependency-edge-kind edge)
+                             (dependency-edge-representation edge)))
+                     edges)))
+
   (let* ((old-library (test-package "lib" "1.9"))
          (new-library (test-package "lib" "1.10"))
          (tool (test-package "tool" "1.0" (runtime-dependency "lib")))

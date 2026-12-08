@@ -11,7 +11,8 @@
              dependency-edge?
              dependency-edge-source
              dependency-edge-target
-             dependency-edge-kind))
+             dependency-edge-kind
+             dependency-edge-representation))
 
 (define-record-type <build-plan>
   (make-build-plan packages edges)
@@ -20,11 +21,12 @@
   (edges build-plan-edges))
 
 (define-record-type <dependency-edge>
-  (make-dependency-edge source target kind)
+  (make-dependency-edge source target kind representation)
   dependency-edge?
   (source dependency-edge-source)
   (target dependency-edge-target)
-  (kind dependency-edge-kind))
+  (kind dependency-edge-kind)
+  (representation dependency-edge-representation))
 
 (define (newer-package? left right)
   (> (version-compare (package-version left)
@@ -59,8 +61,8 @@
         (define (visit-dependencies dependencies selected order remaining edges)
           (if (null? dependencies)
             (continue selected
-                      (cons (cons package (reverse edges)) order)
-                      remaining)
+              (cons (cons package (reverse edges)) order)
+              remaining)
             (let* ((dependency (car dependencies))
                    (name (dependency-name dependency))
                    (constraint (dependency-constraint dependency))
@@ -91,7 +93,9 @@
                     (visit-dependencies
                       (cdr dependencies) selected order remaining
                       (cons (make-dependency-edge
-                              package candidate (dependency-kind dependency))
+                              package candidate
+                              (dependency-kind dependency)
+                              (dependency-representation dependency))
                             edges)))
 
                   (cond
@@ -112,9 +116,9 @@
                             selected order remaining '())))
 
     (visit-package root '() (list root) '() version-budget
-      (lambda (selected order remaining)
-        (let ((entries (reverse order)))
-          (make-build-plan (map car entries) (append-map cdr entries))))))
+                   (lambda (selected order remaining)
+                     (let ((entries (reverse order)))
+                       (make-build-plan (map car entries) (append-map cdr entries))))))
 
   (unless (package-catalog? catalog)
     (error "expected a package catalog" catalog))
@@ -125,9 +129,9 @@
   (let loop ((budget 0))
     (let ((limit-reached? #f))
       (catch 'dependency-resolution-error
-        (lambda ()
-          (search budget (lambda () (set! limit-reached? #t))))
-        (lambda (key . details)
-          (if limit-reached?
-            (loop (+ budget 1))
-            (apply throw key details)))))))
+             (lambda ()
+               (search budget (lambda () (set! limit-reached? #t))))
+             (lambda (key . details)
+               (if limit-reached?
+                 (loop (+ budget 1))
+                 (apply throw key details)))))))
