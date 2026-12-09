@@ -26,12 +26,16 @@ jobs:
 
       - name: Check installed CLI outside the source tree
         run: |
+          version=$(cat src/forge/VERSION)
+          test "$(make -s version)" = "Forge $version"
           make install DESTDIR="$RUNNER_TEMP/stage" PREFIX=/usr
           project=$(mktemp -d "$RUNNER_TEMP/forge-project.XXXXXX")
-          cp -R packages sources "$project/"
+          cp -R packages sources src "$project/"
           cd "$RUNNER_TEMP"
           forge="$RUNNER_TEMP/stage/usr/bin/forge"
-          "$forge" --version | grep -E '^Forge [0-9]'
+          test "$("$forge" --version)" = "Forge $version"
+          packaged=$("$forge" build forge --version "$version" --project "$project")
+          test "$("$packaged/bin/forge" --version)" = "Forge $version"
           output=$("$forge" build hello --project "$project")
           profile=$("$forge" profile hello --project "$project")
           test "$("$output/bin/hello")" = 'Hello from Forge!'

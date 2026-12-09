@@ -1,4 +1,5 @@
 (define-module (forge cli)
+  #:use-module (ice-9 rdelim)
   #:use-module (forge cli build)
   #:use-module (forge cli profile)
   #:export (main))
@@ -15,7 +16,8 @@
   (display "  -V, --version    Show version\n"))
 
 (define (show-version)
-  (display "Forge 0.1.0\n"))
+  (let ((file (search-path (append %load-compiled-path %load-path) "forge/VERSION")))
+    (format #t "Forge ~a\n" (call-with-input-file file read-line))))
 
 (define (main argv)
   (let ((args (cdr argv)))

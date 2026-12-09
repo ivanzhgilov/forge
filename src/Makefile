@@ -8,7 +8,10 @@ MODULES := $(sort $(shell find "$(SRC_DIR)/forge" -type f -name '*.scm'))
 OBJECTS := $(patsubst $(SRC_DIR)/%.scm,$(COMPILED_DIR)/%.go,$(MODULES))
 
 .PHONY: build
-build: $(FORGE_BIN) $(OBJECTS)
+build: $(FORGE_BIN) $(OBJECTS) $(COMPILED_DIR)/forge/VERSION
+
+$(COMPILED_DIR)/forge/VERSION: $(SRC_DIR)/forge/VERSION
+	install -Dm644 "$<" "$@"
 
 $(FORGE_BIN): $(SRC_DIR)/main.c $(SRC_DIR)/Makefile Makefile
 	@mkdir -p "$(@D)"

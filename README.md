@@ -17,6 +17,40 @@
 
 ## Установка CLI
 
+### Из релизного архива
+
+Для Linux x86-64 с совместимой glibc и установленной средой выполнения Guile 3.0
+доступна сборка CLI. После публикации бета-версии скачайте
+`forge-0.9.0-beta.1-linux-x86_64.tar.gz` и `SHA256SUMS` со страницы
+[релиза v0.9.0-beta.1](https://github.com/ivanzhgilov/forge/releases/tag/v0.9.0-beta.1)
+в один каталог. Из этого каталога выполните команды:
+
+```sh
+sha256sum -c SHA256SUMS &&
+    tar -xzf forge-0.9.0-beta.1-linux-x86_64.tar.gz &&
+    cd forge-0.9.0-beta.1 &&
+    ./install.sh
+export PATH="$HOME/.local/bin:$PATH"
+forge --version
+```
+
+Ожидаемый вывод — `Forge 0.9.0-beta.1`. Установщик по умолчанию использует
+`~/.local`. Для установки в другой каталог задайте `PREFIX`, например
+`PREFIX="$HOME/opt/forge" ./install.sh`, и добавьте его подкаталог `bin` в `PATH`.
+
+Рецепты и исходники примеров остаются в распакованном каталоге. Чтобы проверить
+их с установленным Forge, запустите в этом каталоге сборку профиля. Для сборки
+`hello` нужны компилятор C (`cc`) и GNU Coreutils.
+
+```sh
+profile=$(forge profile hello) && "$profile/bin/hello"
+```
+
+Программа выведет `Hello from Forge!`. Подробности выпуска — в
+[истории изменений](docs/changelog.md).
+
+### Из исходников
+
 Для сборки нужны Make, компилятор C, pkg-config и Guile 3.0 с заголовочными
 файлами и утилитой `guild`. Чтобы установить Forge для своего пользователя
 и проверить установку, выполните из корня репозитория:
@@ -204,7 +238,7 @@ make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo
 
 ## Очистка
 
-`make clean` удаляет `build/` и `logs/`. Собранные образы остаются в хранилище.
+`make clean` удаляет `build/`, `logs/` и `dist/`. Собранные образы остаются в хранилище.
 
 Цель `clean-all` сначала выполняет `clean`,
 затем удаляет `profiles/` и `store/` в корне проекта.
