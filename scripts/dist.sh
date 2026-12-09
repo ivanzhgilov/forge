@@ -15,6 +15,7 @@ trap 'exit 1' HUP INT TERM
 root="$work/$name"
 
 "$1" install DESTDIR="$root" PREFIX=
+install -m755 scripts/install.sh "$root/install.sh"
 # Include the sources used by the bundled recipes, including Forge itself.
 tar --exclude=src/build --exclude=sources/dictionary/build -cf "$work/project.tar" packages sources src docs README.md LICENSE
 tar -xf "$work/project.tar" -C "$root"
