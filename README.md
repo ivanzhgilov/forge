@@ -7,6 +7,7 @@
 ## Документация
 
 - [Среда разработки](docs/development.md) — установка зависимостей, запуск из исходников и тестирование.
+- [Тестирование](docs/testing.md) — запуск тестов, диагностика и проверки в CI.
 - [Командная строка](docs/cli.md) — команды, параметры и коды завершения.
 - [Рецепты пакетов](docs/packages.md) — описание исходников, команд сборки и зависимостей.
 - [Профили пакетов](docs/profiles.md) — запуск программ с зависимостями и обновление профилей.
@@ -99,11 +100,19 @@ make run ARGS='profile hello --version 1.0'
 | Пакет | Содержимое образа |
 | --- | --- |
 | `initramfs` | Статический BusyBox, оболочка и сценарий `/init` |
-| `initramfs-demo` | Минимальная система и программы `hello`, `dictionary`, `greeting` с их runtime-зависимостями |
+| `initramfs-demo` | Минимальная система и программы `hello`, `dictionary`, `greeting` и `forge` с их runtime-зависимостями |
 
 Для сборки нужны Guile, GNU Coreutils, GNU Findutils, GNU cpio, gzip,
 GNU Binutils и статический BusyBox для x86-64. Для демонстрационного
-образа также нужны Make, NASM, компилятор C и статическая libc.
+образа также нужны Make, NASM, компилятор C, статическая libc, pkg-config,
+заголовочные файлы Guile 3.0, guild и ldd.
+
+[Пакет forge](packages/forge.scm) собирает CLI и его модули из `src/`.
+Проверить сборку на хосте можно командой `output=$(forge build forge) && "$output/bin/forge" --version`.
+При упаковке демонстрационного образа сценарий копирует системные библиотеки
+и модули Guile с хоста. После обновления этих зависимостей используйте новое
+хранилище для сборки образа. В демонстрационный образ также входят утилиты для работы со store и
+пример проекта в `/root/forge-demo`. Компиляция самого Forge выполняется на хосте.
 
 Из корня репозитория выполните одну из команд.
 
@@ -156,9 +165,24 @@ ls /profile/bin
 hello
 printf '%s\n' 'alpha entry' | dictionary
 greeting
+forge --version
+forge --help
 ```
 
-В `/profile/bin` находятся все три программы. `/init` добавляет этот
+Чтобы собрать пакет и создать профиль самим Forge внутри QEMU, выполните
+в гостевой оболочке следующие команды.
+
+```sh
+cd /root/forge-demo
+forge build greeting
+profile=$(forge profile greeting) && "$profile/bin/greeting"
+```
+
+Гостевой Forge создаёт `store/`, `build/` и `profiles/` в каталоге проекта.
+Профиль включает файл из runtime-зависимости `greeting-data`. Повторная сборка
+использует этот store до выключения QEMU.
+
+В `/profile/bin` находятся все четыре программы. `/init` добавляет этот
 каталог и `/usr/bin` с командами BusyBox в `PATH`. `hello` выводит
 `Hello from Forge!`, а `dictionary` — `description of alpha entry`.
 Команда `greeting` читает `/profile/libexec/greeting/resources/message.txt` из своей
@@ -172,7 +196,7 @@ make test-initramfs-qemu
 make test-initramfs-qemu INITRAMFS_PACKAGE=initramfs-demo
 ```
 
-Первый тест ждёт сообщения от `/init`. Второй запускает три программы
+Первый тест ждёт сообщения от `/init`. Второй запускает четыре программы
 в гостевой системе и проверяет их вывод. Для этого тест добавляет сценарий
 во временную копию архива. Объект в хранилище остаётся без изменений.
 Лимит ожидания по умолчанию составляет 60 секунд. Его можно изменить

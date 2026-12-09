@@ -19,4 +19,4 @@
 
 (define packages
   (list (initramfs-package "initramfs" '())
-        (initramfs-package "initramfs-demo" '("hello" "dictionary" "greeting"))))
+        (initramfs-package "initramfs-demo" '("hello" "dictionary" "greeting" "forge" "greeting-project"))))

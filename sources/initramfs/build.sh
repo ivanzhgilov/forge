@@ -10,6 +10,15 @@ if [ "$FORGE_BUILD_INPUT_COUNT" -gt 1 ]; then
     guile --no-auto-compile -s merge-profiles.scm
 fi
 
+if [ -x root/profile/bin/forge ]; then
+    sh forge-runtime.sh
+fi
+
+if [ -d root/profile/share/forge-demo ]; then
+    mkdir -p root/root
+    mv root/profile/share/forge-demo root/root/forge-demo
+fi
+
 cd root
 find . -print0 > ../entries
 LC_ALL=C sort -z ../entries > ../entries.sorted

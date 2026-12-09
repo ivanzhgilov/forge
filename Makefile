@@ -2,18 +2,13 @@
 GUILE_CACHE_ROOT ?= $(HOME)/.cache/guile/ccache
 
 GUILE ?= guile
-GUILD ?= guild
-PKG_CONFIG ?= pkg-config
 SRC_DIR ?= src
 MAIN ?= $(SRC_DIR)/main.scm
 GUILE_FLAGS ?= -L $(SRC_DIR) -L .
 
 BUILD_DIR ?= build
 PREFIX ?= /usr/local
-FORGE_BIN := $(BUILD_DIR)/bin/forge
-COMPILED_DIR := $(BUILD_DIR)/lib/forge
-MODULES := $(sort $(shell find "$(SRC_DIR)/forge" -type f -name '*.scm'))
-OBJECTS := $(patsubst $(SRC_DIR)/%.scm,$(COMPILED_DIR)/%.go,$(MODULES))
+include $(SRC_DIR)/Makefile
 
 TEST_RUNNER ?= tests/run.scm
 TEST_LOG ?= logs/test.log
@@ -25,23 +20,12 @@ INITRAMFS_QEMU_TIMEOUT ?= 60
 
 .PHONY: build install run run-qemu help version test test-initramfs-qemu clean clean-all clean-guile-cache
 
-build: $(FORGE_BIN) $(OBJECTS)
-
 install: build
 	@set -e; for module in $(OBJECTS:$(COMPILED_DIR)/%=%); do \
 		install -Dm644 "$(COMPILED_DIR)/$$module" "$(DESTDIR)$(PREFIX)/lib/forge/$$module"; \
 	done
 	install -Dm755 "$(FORGE_BIN)" "$(DESTDIR)$(PREFIX)/bin/forge"
 	install -Dm644 completions/forge "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/forge"
-
-$(FORGE_BIN): $(SRC_DIR)/main.c Makefile
-	@mkdir -p "$(@D)"
-	$(CC) $(CPPFLAGS) $(CFLAGS) $$($(PKG_CONFIG) --cflags guile-3.0) "$<" \
-		$(LDFLAGS) $$($(PKG_CONFIG) --libs guile-3.0) $(LDLIBS) -o "$@"
-
-$(COMPILED_DIR)/%.go: $(SRC_DIR)/%.scm $(MODULES) Makefile
-	@mkdir -p "$(@D)"
-	GUILE_AUTO_COMPILE=0 $(GUILD) compile -L "$(SRC_DIR)" -o "$@" "$<"
 
 run:
 	$(GUILE) $(GUILE_FLAGS) $(MAIN) $(ARGS)

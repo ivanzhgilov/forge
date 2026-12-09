@@ -1,5 +1,8 @@
 #!/bin/sh
-export PATH=/profile/bin:/bin:/usr/bin
+export PATH=/profile/bin:/usr/local/bin:/bin:/usr/bin
+if [ -d /proc ] && [ ! -r /proc/self/exe ]; then
+    /bin/busybox mount -t proc proc /proc || exit 1
+fi
 /bin/busybox --install -s /usr/bin || exit 1
 printf '%s\n' 'Forge initramfs ready'
 exec /bin/sh -i

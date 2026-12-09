@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            guile-3.0 make cpio gzip binutils busybox-static nasm gcc libc6-dev \
+            guile-3.0-dev pkg-config make cpio gzip binutils busybox-static nasm gcc libc6-dev \
             linux-image-virtual qemu-system-x86 seabios
 
       - name: Check packaged BusyBox
@@ -59,6 +59,7 @@ jobs:
             if [ "$package" = initramfs ]; then
               test ! -e "$root/profile"
             else
+              "$root/profile/bin/forge" --version | grep -E '^Forge [0-9]'
               test -z "$(find "$root/profile" -type l -print -quit)"
               test "$("$root/profile/bin/hello")" = 'Hello from Forge!'
               test "$(echo 'alpha entry' | "$root/profile/bin/dictionary")" = 'description of alpha entry'

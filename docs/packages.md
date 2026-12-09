@@ -257,7 +257,7 @@ profile=$(make -s run ARGS='profile greeting') &&
 ```scheme
 (define packages
   (list (initramfs-package "initramfs" '())
-        (initramfs-package "initramfs-demo" '("hello" "dictionary" "greeting"))
+        (initramfs-package "initramfs-demo" '("hello" "dictionary" "greeting" "forge" "greeting-project"))
         (initramfs-package "initramfs-greeting" '("greeting"))))
 ```
 
