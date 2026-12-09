@@ -18,7 +18,7 @@ INITRAMFS_BUSYBOX ?=
 INITRAMFS_PACKAGE ?= initramfs
 INITRAMFS_QEMU_TIMEOUT ?= 60
 
-.PHONY: build install dist run run-qemu help version test test-initramfs-qemu clean clean-all clean-guile-cache
+.PHONY: build install dist run run-qemu help version test test-dist test-initramfs-qemu clean clean-all clean-guile-cache
 
 install: build
 	@set -e; for module in $(OBJECTS:$(COMPILED_DIR)/%=%); do \
@@ -43,6 +43,9 @@ version:
 test:
 	@mkdir -p "$(dir $(TEST_LOG))"
 	$(GUILE) $(GUILE_FLAGS) $(TEST_RUNNER) "$(TEST_LOG)"
+
+test-dist: dist
+	sh tests/smoke/dist.sh
 
 run-qemu test-initramfs-qemu: export INITRAMFS_KERNEL := $(INITRAMFS_KERNEL)
 run-qemu test-initramfs-qemu: export INITRAMFS_BUSYBOX := $(INITRAMFS_BUSYBOX)
