@@ -18,7 +18,7 @@ prepare_initramfs() {
 exec_qemu() {
     serial=$1
     shift
-    exec "$@" qemu-system-x86_64 -accel tcg -cpu max -m 256M -display none \
+    exec "$@" qemu-system-x86_64 -accel tcg -cpu max -m 512M -display none \
         -nic none -no-reboot -kernel "$kernel" -initrd "$archive" \
         -append "console=ttyS0${rdinit:+ rdinit=$rdinit}" -monitor none -serial "$serial"
 }
