@@ -1,4 +1,6 @@
 (define-module (forge version types)
+  #:use-module (ice-9 regex)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-13)
   #:export (version?
@@ -14,9 +16,10 @@
              version-satisfies?))
 
 (define-record-type <version>
-  (%make-version components)
+  (%make-version components prerelease)
   version?
-  (components version-components))
+  (components version-components)
+  (prerelease version-prerelease))
 
 (define-record-type <version-constraint>
   (%make-version-constraint lower-version lower-inclusive?
@@ -28,9 +31,6 @@
   (upper-inclusive? constraint-upper-inclusive?))
 
 (define (parse-version-components version)
-  (unless (string? version)
-    (error "version must be a string" version))
-
   (let loop ((chars (string->list version))
              (component 0)
              (has-digit? #f)
@@ -71,13 +71,23 @@
     (error "expected a version object" version)))
 
 (define (string->version version)
-  (%make-version (parse-version-components version)))
+  (unless (string? version)
+    (error "version must be a string" version))
+  (let* ((separator (string-index version #\-))
+         (core (if separator (substring version 0 separator) version))
+         (suffix (if separator (string-split (substring version (+ separator 1)) #\.) '())))
+    (unless (every (lambda (id)
+                     (and (string-match "^[0-9A-Za-z-]+$" id)
+                          (not (string-match "^0[0-9]+$" id))))
+                   suffix)
+      (error "invalid prerelease version" version))
+    (%make-version (parse-version-components core) suffix)))
 
 (define (version->string version)
   (ensure-version version)
-  (string-join
-    (map number->string (version-components version))
-    "."))
+  (let ((core (string-join (map number->string (version-components version)) "."))
+        (suffix (version-prerelease version)))
+    (if (null? suffix) core (string-append core "-" (string-join suffix ".")))))
 
 (define (compare-components left right)
   (let loop ((left left)
@@ -94,13 +104,35 @@
               (if (null? left) '() (cdr left))
               (if (null? right) '() (cdr right)))))))))
 
+(define (compare-prerelease left right)
+  (cond
+    ((equal? left right) 0)
+    ((null? left) -1)
+    ((null? right) 1)
+    ((string=? (car left) (car right))
+     (compare-prerelease (cdr left) (cdr right)))
+    (else
+      (let* ((a (car left)) (b (car right))
+                            (na (and (string-match "^[0-9]+$" a) (string->number a)))
+                            (nb (and (string-match "^[0-9]+$" b) (string->number b))))
+        (cond ((and na nb) (if (< na nb) -1 1))
+              (na -1)
+              (nb 1)
+              ((string<? a b) -1)
+              (else 1))))))
+
 (define (version-compare left right)
   (ensure-version left)
   (ensure-version right)
 
-  (compare-components
-    (version-components left)
-    (version-components right)))
+  (let ((core (compare-components (version-components left) (version-components right)))
+        (a (version-prerelease left))
+        (b (version-prerelease right)))
+    (cond ((not (zero? core)) core)
+          ((and (null? a) (null? b)) 0)
+          ((null? a) 1)
+          ((null? b) -1)
+          (else (compare-prerelease a b)))))
 
 (define (version-exactly version)
   (ensure-version version)

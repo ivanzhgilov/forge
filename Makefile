@@ -24,6 +24,7 @@ install: build
 	@set -e; for module in $(OBJECTS:$(COMPILED_DIR)/%=%); do \
 		install -Dm644 "$(COMPILED_DIR)/$$module" "$(DESTDIR)$(PREFIX)/lib/forge/$$module"; \
 	done
+	install -Dm644 "$(COMPILED_DIR)/forge/VERSION" "$(DESTDIR)$(PREFIX)/lib/forge/forge/VERSION"
 	install -Dm755 "$(FORGE_BIN)" "$(DESTDIR)$(PREFIX)/bin/forge"
 	install -Dm644 completions/forge "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/forge"
 

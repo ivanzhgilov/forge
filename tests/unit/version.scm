@@ -40,6 +40,17 @@
               #t
               (version->string "1.2"))
 
+  (test-equal "format a prerelease" "0.9.0-beta.1"
+              (version->string (v "0.9.0-beta.1")))
+  (for-each (lambda (pair)
+              (test-equal "prerelease precedence" -1
+                          (version-compare (v (car pair)) (v (cadr pair)))))
+            '(("1-beta.2" "1-beta.10") ("1-beta" "1-beta.1")
+                                       ("1-1" "1-alpha") ("1-alpha" "1-beta") ("1-beta" "1.0")))
+  (for-each (lambda (value)
+              (test-error "reject invalid prerelease" #t (v value)))
+            '("1-" "1-beta." "1-beta.01" "1-beta_1"))
+
   (test-equal "lower version"
               -1
               (version-compare (v "1.0") (v "2.0")))
